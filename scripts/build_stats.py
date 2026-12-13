@@ -7,7 +7,7 @@ untuk Indonesia dan menulis site/data.json yang dibaca oleh website.
 
 Sumber data:
   1. OSM API 0.6 /changesets      -> changeset di Indonesia (user, provinsi,
-                                     jumlah perubahan, diskusi)
+                                      jumlah perubahan, diskusi)
   2. OSM API 0.6 /users           -> tanggal akun dibuat (new mapper)
   3. Replikasi per jam planet.osm -> create / modify / delete dan tag
   4. Osmose                       -> issue / warning yang terdeteksi
@@ -85,11 +85,32 @@ def http_get(url, timeout=120, retries=3):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.read()
+                cl = r.headers.get("Content-Length")
+                total = int(cl) if cl and cl.isdigit() else None
+                if total and total >= 1_000_000:
+                    chunk_size = 256 * 1024
+                    next_pct = 10
+                    downloaded = 0
+                    buf = io.BytesIO()
+                    while True:
+                        chunk = r.read(chunk_size)
+                        if not chunk:
+                            break
+                        buf.write(chunk)
+                        downloaded += len(chunk)
+                        pct = (downloaded * 100) // total
+                        if pct >= next_pct:
+                            print(f"    unduh {next_pct}% ({downloaded / 1_048_576:.1f} MB)", file=sys.stderr, flush=True)
+                            next_pct += 10
+                    return buf.getvalue()
+                else:
+                    return r.read()
         except Exception as e:  # noqa: BLE001
             last = e
             print(f"  ! {url} percobaan {attempt}: {e}", file=sys.stderr)
             time.sleep(5 * attempt)
+    if last is None:
+        raise RuntimeError(f"http_get gagal total untuk {url} (retries={retries})")
     raise last
 
 
@@ -173,7 +194,7 @@ def fetch_changesets():
 
     # a) changeset yang sudah ditutup dalam jendela waktu, dipaging mundur
     upper = NOW
-    for _ in range(200):  # batas aman
+    for page in range(1, 201):  # batas aman 200 halaman
         url = (f"{OSM_API}/changesets.json?bbox={bbox}&closed=true"
                f"&time={iso(START)},{iso(upper)}&limit=100")
         batch = get_json(url).get("changesets", [])
@@ -182,6 +203,7 @@ def fetch_changesets():
             if cs["id"] not in found:
                 found[cs["id"]] = cs
                 new += 1
+        print(f"  changeset halaman {page}: +{new} (total {len(found)})")
         if len(batch) < 100 or new == 0:
             break
         oldest = min(parse_time(cs["created_at"]) for cs in batch)
@@ -224,8 +246,10 @@ def assign_provinces(changesets, provinces):
 def fetch_users(uids):
     users = {}
     uids = list(uids)
-    for i in range(0, len(uids), 100):
+    total_chunks = (len(uids) + 99) // 100
+    for chunk_no, i in enumerate(range(0, len(uids), 100), 1):
         chunk = ",".join(str(u) for u in uids[i:i + 100])
+        print(f"  user {chunk_no}/{total_chunks}")
         try:
             data = get_json(f"{OSM_API}/users.json?users={chunk}")
         except Exception as e:  # noqa: BLE001
@@ -266,6 +290,7 @@ def summarize_diff(raw_gz, candidate_ids):
                                   "first": None, "last": None})
     action = None
     stream = gzip.GzipFile(fileobj=io.BytesIO(raw_gz))
+    elem_count = 0
     for event, el in ET.iterparse(stream, events=("start", "end")):
         tag = el.tag
         if event == "start":
@@ -273,6 +298,9 @@ def summarize_diff(raw_gz, candidate_ids):
                 action = tag
             continue
         if tag in ("node", "way", "relation"):
+            elem_count += 1
+            if elem_count % 50_000 == 0:
+                print(f"      ... {elem_count} elemen diproses", flush=True)
             cs_id = int(el.get("changeset", "0"))
             if cs_id in candidate_ids and action:
                 s = per_cs[cs_id]
@@ -301,15 +329,16 @@ def summarize_diff(raw_gz, candidate_ids):
 def load_hour_summaries(candidate_ids):
     os.makedirs(HOURS_DIR, exist_ok=True)
     latest = current_hour_seq()
-    seqs = range(latest - 24, latest + 1)  # 25 jam agar tepi jendela tertutup
+    seqs = list(range(latest - 24, latest + 1))  # 25 jam agar tepi jendela tertutup
     summaries = []
-    for seq in seqs:
+    for i, seq in enumerate(seqs, 1):
         path = os.path.join(HOURS_DIR, f"{seq}.json")
         if os.path.exists(path):
             with open(path) as f:
                 summaries.append(json.load(f))
+            print(f"[{i}/25] diff #{seq}: dari cache")
             continue
-        print(f"  memproses diff jam #{seq} ...")
+        print(f"[{i}/25] diff #{seq}: mengunduh & memproses ...", flush=True)
         raw = http_get(f"{REPL_HOUR}/{seq_path(seq)}.osc.gz", timeout=600)
         summ = summarize_diff(raw, candidate_ids)
         with open(path, "w") as f:
@@ -823,7 +852,6 @@ def main():
         "forum": forum,
     }
 
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print(f"Selesai -> {OUT}")
