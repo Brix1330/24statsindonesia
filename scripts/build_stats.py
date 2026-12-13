@@ -16,6 +16,7 @@ Sumber data:
 Hanya memakai pustaka standar Python, tidak perlu pip install.
 """
 
+import argparse
 import gzip
 import io
 import json
@@ -36,7 +37,7 @@ from datetime import datetime, timedelta, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, "cache")
 HOURS_DIR = os.path.join(CACHE, "hours")
-OUT = os.path.join(ROOT, "site", "data.json")
+DEFAULT_OUT = os.path.join(ROOT, "site", "data.json")
 PROVINCES_FILE = os.path.join(CACHE, "provinces.geojson")
 
 OSM_API = "https://api.openstreetmap.org/api/0.6"
@@ -635,7 +636,18 @@ HASHTAG_RE = re.compile(r"#[\w][\w\-]*", re.UNICODE)
 WIB = timezone(timedelta(hours=7))
 
 
+def parse_args():
+    parser = argparse.ArgumentParser(description="24hoursosmstatsindonesia - pengolah data")
+    parser.add_argument("--out", default=DEFAULT_OUT, help="Output file path (default: site/data.json)")
+    return parser.parse_args()
+
+
 def main():
+    args = parse_args()
+    out_path = args.out
+    out_dir = os.path.dirname(out_path)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
     os.makedirs(CACHE, exist_ok=True)
     print(f"Jendela: {iso(START)} s/d {iso(NOW)}")
 
@@ -852,9 +864,9 @@ def main():
         "forum": forum,
     }
 
-    with open(OUT, "w", encoding="utf-8") as f:
+    with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
-    print(f"Selesai -> {OUT}")
+    print(f"Selesai -> {out_path}")
 
 
 if __name__ == "__main__":

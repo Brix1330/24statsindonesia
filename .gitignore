@@ -1,2 +1,4 @@
 __pycache__/
 cache/
+# Generated output (real data); sample.data.json is the tracked sample
+site/data.json

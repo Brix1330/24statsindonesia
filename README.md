@@ -32,7 +32,19 @@ Statistik OpenStreetMap Indonesia dalam 24 jam terakhir. Diperbarui otomatis set
 5. Jalan pertama butuh sekitar 15–30 menit karena harus memproses 25 file diff. Setelah itu tiap jam cukup beberapa menit.
 6. Website ada di `https://<username>.github.io/24hoursosmstatsindonesia/`.
 
-`site/data.json` yang ikut di repo hanya data contoh untuk melihat tampilan. Isinya akan diganti data asli begitu workflow jalan.
+`site/sample.data.json` yang ikut di repo adalah data contoh untuk melihat tampilan. Data asli dihasilkan di `site/data.json` (di-gitignore secara lokal, dan dibuat otomatis oleh workflow GitHub Actions di CI).
+
+## Menjalankan lokal (Windows)
+
+1. Double-click **`run-local.bat`** (atau jalankan dari Command Prompt / PowerShell).
+2. **Menu interaktif** akan muncul (Enter = default):
+   - `[1]` Data asli terbaru — unduh & proses dari OSM ke `site\data.json` (~15–30 menit pertama kali)
+   - `[2]` Data asli yang sudah ada — gunakan `site\data.json` tanpa unduh (default jika file ada)
+   - `[3]` Data contoh — gunakan `site\sample.data.json`, buka halaman dengan `?sample=1`
+   - `[0]` Keluar
+3. **Browser:** Halaman web otomatis terbuka di `http://127.0.0.1:8000/`. Pilihan 3 membuka `?sample=1` untuk menampilkan banner "data contoh".
+4. **Mode server saja:** Jalankan `run-local.bat serve` (atau `--server-only`) untuk melewati menu & build, langsung sajikan data yang ada.
+5. Tekan **Ctrl+C** di terminal untuk menghentikan server.
 
 ## Cara kerja
 
