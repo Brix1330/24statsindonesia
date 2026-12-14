@@ -3,304 +3,110 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>24 Jam OSM Indonesia</title>
-<meta name="description" content="Statistik OpenStreetMap Indonesia dalam 24 jam terakhir: kontributor, tag, provinsi, issue Osmose, catatan peta, new mapper, diskusi dan forum.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<style>
-:root{
-  --bg:#ffffff; --soft:#f6faf6; --panel:#ffffff; --ink:#24322a; --muted:#6b7a70; --line:#e6ede7;
-  --green:#418639; --green-2:#3b9a3e; --green-soft:#dcf8e0; --bar:#8cc78f;
-  --warn:#c0622b; --warn-soft:#fbeee4;
+<title>24 Jam OSM Indonesia — Statistik Kontributor, Provinsi &amp; Osmose Hari Ini</title>
+<meta name="description" content="Statistik OpenStreetMap Indonesia 24 jam terakhir: kontributor terbanyak, provinsi paling aktif, tag, issue Osmose, mapper baru, Tasking Manager. Diperbarui tiap jam.">
+<link rel="canonical" href="{{SITE_URL}}">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="theme-color" content="#418639">
+<meta name="author" content="Komunitas OpenStreetMap Indonesia">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="id_ID">
+<meta property="og:site_name" content="24 Jam OSM Indonesia">
+<meta property="og:title" content="24 Jam OSM Indonesia — Statistik OSM Hari Ini">
+<meta property="og:description" content="Top kontributor, provinsi, tag, dan issue Osmose Indonesia dalam 24 jam terakhir. Diperbarui otomatis setiap jam.">
+<meta property="og:url" content="{{SITE_URL}}">
+<meta property="og:image" content="{{SITE_URL}}og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="Ringkasan statistik OpenStreetMap Indonesia 24 jam terakhir">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="24 Jam OSM Indonesia — Statistik OSM Hari Ini">
+<meta name="twitter:description" content="Top kontributor, provinsi, tag, dan issue Osmose Indonesia dalam 24 jam terakhir.">
+<meta name="twitter:image" content="{{SITE_URL}}og.png">
+<meta name="twitter:image:alt" content="Ringkasan statistik OpenStreetMap Indonesia 24 jam terakhir">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "@id": "{{SITE_URL}}#website",
+  "url": "{{SITE_URL}}",
+  "name": "24 Jam OSM Indonesia",
+  "description": "Statistik aktivitas OpenStreetMap Indonesia dalam 24 jam terakhir, diperbarui setiap jam.",
+  "inLanguage": "id-ID",
+  "publisher": {
+    "@type": "Organization",
+    "@id": "{{SITE_URL}}#org",
+    "name": "24 Jam OSM Indonesia",
+    "url": "{{SITE_URL}}"
+  }
 }
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Nunito",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.topbar{height:6px;background:var(--green)}
-.wrap{max-width:1140px;margin:0 auto;padding:32px 16px 64px}
-header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding-bottom:20px;margin-bottom:24px;border-bottom:1px solid var(--line)}
-h1{font-size:clamp(26px,4.5vw,40px);line-height:1.1;margin:0;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
-h1 span{color:var(--green)}
-h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--green);margin:36px 0 12px}
-.meta{font-size:13px;line-height:1.5;color:var(--muted);text-align:right}
-.banner{background:var(--green-soft);color:var(--green);border-radius:12px;padding:10px 16px;margin-bottom:18px;font-weight:700}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:8px}
-.kpi{background:var(--soft);border-radius:14px;padding:16px 18px}
-.kpi b{display:block;font-size:28px;font-weight:800;line-height:1.1;color:var(--ink)}
-.kpi small{color:var(--muted);font-size:13px}
-.kpi .d{display:block;font-size:12px;color:var(--muted);margin-top:2px}
-.kpi .d.up{color:var(--green)} .kpi .d.down{color:var(--warn)}
-.kpi.create b{color:var(--green)} .kpi.delete b{color:var(--warn)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px}
-section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;min-width:0}
-section.wide{grid-column:1/-1}
-section h2{font-size:16px;font-weight:800;margin:0 0 2px}
-section p.sub{margin:0 0 12px;color:var(--muted);font-size:13px}
-.num{font-size:13px;font-weight:700;white-space:nowrap}
-.row{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
-.row:last-child{border-bottom:0}
-.rank{color:var(--muted);font-size:12px;font-weight:700}
-.label{min-width:0}
-a{color:inherit}
-.label a{text-decoration:none;color:var(--ink)}
-.label a:hover{color:var(--green);text-decoration:underline}
-.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-.track{height:6px;background:var(--soft);border-radius:4px;margin-top:5px;overflow:hidden}
-.track i{display:block;height:100%;background:var(--bar);border-radius:4px}
-.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--green-soft);color:var(--green);margin-left:6px;vertical-align:1px}
-.tag.lvl-major,.tag.warn{background:var(--warn-soft);color:var(--warn)}
-code{font-family:inherit;font-weight:700;color:var(--green)}
-.big{font-size:38px;font-weight:800;line-height:1;margin:4px 0 8px}
-.pair{display:flex;gap:28px;flex-wrap:wrap}
-.pair div small{display:block;color:var(--muted)}
-.empty{color:var(--muted);font-style:italic}
-.btn{display:inline-block;font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px;background:var(--green);color:#fff;text-decoration:none;white-space:nowrap}
-.btn:hover{background:var(--green-2)}
-.hours{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;align-items:end;height:120px;margin-top:6px}
-.hours i{display:block;background:var(--bar);border-radius:4px 4px 0 0;min-height:2px}
-.hours-lbl{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;font-size:10px;color:var(--muted);text-align:center}
-.daily{display:flex;gap:8px;align-items:end;height:110px;margin-top:6px}
-.daily div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end;height:100%}
-.daily i{display:block;width:100%;background:var(--bar);border-radius:4px 4px 0 0;min-height:2px}
-.daily small{font-size:10px;color:var(--muted);margin-top:4px}
-#map{height:420px;border-radius:12px}
-footer{margin-top:40px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
-footer a{color:var(--green)}
-</style>
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="topbar"></div>
 <div class="wrap">
   <header>
     <h1>24 jam <span>OSM</span> Indonesia</h1>
-    <div class="meta" id="meta">memuat data…</div>
+    <div class="meta" id="meta">Statistik 24 jam terakhir — memuat data…</div>
   </header>
   <div id="banner"></div>
+  <noscript><p class="banner">Halaman ini menampilkan statistik OpenStreetMap Indonesia yang diperbarui setiap jam dan membutuhkan JavaScript. Kunjungi <a href="https://www.openstreetmap.org">openstreetmap.org</a> untuk data langsung.</p></noscript>
 
-  <div class="kpis" id="kpis"></div>
+  <div class="kpis" id="kpis"><p class="empty">Ringkasan kontributor aktif, changeset, dan mapper baru OpenStreetMap Indonesia dalam 24 jam terakhir dimuat lewat JavaScript.</p></div>
 
-  <h3>Aktivitas</h3>
-  <div class="grid">
-    <section class="wide"><h2>Peta sebaran edit</h2><p class="sub">Titik tengah setiap changeset. Ukuran lingkaran menunjukkan jumlah perubahan.</p><div id="map"></div></section>
-    <section><h2>Top 10 kontributor</h2><p class="sub">Diurutkan menurut jumlah perubahan di changeset Indonesia.</p><div id="users"></div></section>
-    <section><h2>Top 10 provinsi</h2><p class="sub">Provinsi ditentukan dari titik tengah kotak changeset.</p><div id="provs"></div></section>
-    <section><h2>Jam paling sibuk (WIB)</h2><p class="sub">Jumlah perubahan menurut jam changeset dibuat.</p><div id="hours"></div></section>
-    <section><h2>Tren 7 hari</h2><p class="sub" id="trend-sub">Jumlah perubahan dalam 24 jam, dicatat setiap hari.</p><div id="trend"></div></section>
-    <section><h2>Tag yang paling banyak disentuh</h2><p class="sub">Tag pada elemen yang dibuat atau diubah.</p><div id="tags"></div></section>
-    <section><h2>Editor yang dipakai</h2><p class="sub">Jumlah changeset per aplikasi edit.</p><div id="editors"></div></section>
-    <section><h2>Kampanye dan hashtag</h2><p class="sub">Hashtag di changeset, misalnya proyek Tasking Manager, MapRoulette atau mapathon.</p><div id="hashtags"></div></section>
-    <section><h2>Proyek Tasking Manager</h2><p class="sub" id="tm-sub">Proyek HOT Tasking Manager di Indonesia.</p><div id="tm"></div></section>
+  <section class="group" aria-labelledby="aktivitas-title">
+    <h2 id="aktivitas-title">Aktivitas</h2>
+    <div class="grid">
+    <section class="wide" aria-labelledby="map-title"><h2 id="map-title">Peta sebaran edit</h2><p class="sub">Titik tengah setiap changeset berdasarkan jumlah perubahan</p><div id="map"><p class="empty">Peta sebaran edit OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="users-title"><h2 id="users-title">Top 10 kontributor</h2><p class="sub">Diurutkan menurut jumlah perubahan di changeset Indonesia</p><div id="users"><p class="empty">Peringkat kontributor OpenStreetMap Indonesia berdasarkan jumlah perubahan dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="provs-title"><h2 id="provs-title">Top 10 provinsi</h2><p class="sub">Provinsi ditentukan dari titik tengah kotak changeset</p><div id="provs"><p class="empty">Peringkat provinsi paling aktif di OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section class="chart-section" aria-labelledby="hours-title"><h2 id="hours-title">Jam paling sibuk (WIB)</h2><p class="sub">Jumlah perubahan menurut jam changeset dibuat</p><div id="hours"><p class="empty">Grafik jam tersibuk pemetaan OSM Indonesia (WIB) dimuat lewat JavaScript.</p></div></section>
+    <section class="chart-section" aria-labelledby="trend-title"><h2 id="trend-title">Tren 7 hari</h2><p class="sub" id="trend-sub">Jumlah perubahan dalam 24 jam yang dicatat harian</p><div id="trend"><p class="empty">Tren aktivitas harian OpenStreetMap Indonesia 7 hari terakhir dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="tags-title"><h2 id="tags-title">Tag paling banyak disentuh</h2><p class="sub">Tag pada elemen yang dibuat atau diubah</p><div id="tags"><p class="empty">Tag OpenStreetMap yang paling banyak disentuh dalam 24 jam terakhir dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="editors-title"><h2 id="editors-title">Editor yang dipakai</h2><p class="sub">Jumlah changeset per aplikasi edit</p><div id="editors"><p class="empty">Editor pemetaan yang paling banyak dipakai di Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="hashtags-title"><h2 id="hashtags-title">Kampanye dan hashtag</h2><p class="sub">Hashtag kampanye, Tasking Manager, MapRoulette atau mapathon</p><div id="hashtags"><p class="empty">Kampanye dan hashtag pemetaan OSM Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="tm-title"><h2 id="tm-title">Proyek Tasking Manager</h2><p class="sub" id="tm-sub">Proyek HOT Tasking Manager di Indonesia</p><div id="tm"><p class="empty">Proyek Tasking Manager HOT yang aktif di Indonesia dimuat lewat JavaScript.</p></div></section>
   </div>
+  </section>
 
-  <h3>Komunitas</h3>
-  <div class="grid">
-    <section class="wide"><h2>Sambut new mapper</h2><p class="sub" id="nm-sub"></p><div id="newmappers"></div></section>
-    <section><h2>Diskusi changeset</h2><p class="sub">Changeset 24 jam terakhir yang memiliki komentar.</p><div id="disc"></div></section>
-    <section><h2>Topik di forum OSM</h2><p class="sub" id="forum-sub">Topik di forum komunitas OSM yang aktif dalam 24 jam terakhir.</p><div id="forum"></div></section>
-    <section id="org-section" hidden><h2>Edit terorganisir</h2><p class="sub">Kontribusi tim perusahaan atau organisasi yang terdaftar.</p><div id="org"></div></section>
+  <section class="group" aria-labelledby="komunitas-title">
+    <h2 id="komunitas-title">Komunitas</h2>
+    <div class="grid">
+    <section aria-labelledby="nm-title"><h2 id="nm-title">Mapper baru</h2><p class="sub" id="nm-sub"></p><div id="newmappers"><p class="empty">Daftar mapper baru OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="disc-title"><h2 id="disc-title">Diskusi changeset</h2><p class="sub">Changeset 24 jam terakhir yang memiliki komentar</p><div id="disc"><p class="empty">Diskusi changeset OpenStreetMap Indonesia 24 jam terakhir dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="forum-title"><h2 id="forum-title">Topik forum OSM</h2><p class="sub" id="forum-sub">Topik di forum komunitas OSM yang aktif dalam 24 jam terakhir</p><div id="forum"><p class="empty">Topik forum komunitas OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section id="org-section" hidden aria-labelledby="org-title"><h2 id="org-title">Edit terorganisir</h2><p class="sub">Kontribusi tim perusahaan atau organisasi yang terdaftar</p><div id="org"><p class="empty">Kontribusi edit terorganisir di OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
   </div>
+  </section>
 
-  <h3>Kualitas data</h3>
-  <div class="grid">
-    <section><h2>Changeset yang perlu dicek</h2><p class="sub" id="rev-sub"></p><div id="review"></div></section>
-    <section><h2>Catatan peta (Notes)</h2><p class="sub">Laporan dari pengguna peta yang dibuka dan diselesaikan.</p><div id="notes"></div></section>
-    <section><h2>Issue Osmose</h2><p class="sub" id="osmose-sub">Warning yang terdeteksi Osmose di Indonesia.</p><div id="osmose"></div></section>
+  <section class="group" aria-labelledby="kualitas-title">
+    <h2 id="kualitas-title">Kualitas data</h2>
+    <div class="grid">
+    <section aria-labelledby="rev-title"><h2 id="rev-title">Changeset perlu dicek</h2><p class="sub" id="rev-sub"></p><div id="review"><p class="empty">Changeset OpenStreetMap Indonesia yang perlu dicek dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="notes-title"><h2 id="notes-title">Catatan peta (Notes)</h2><p class="sub">Laporan pengguna peta yang dibuka dan diselesaikan</p><div id="notes"><p class="empty">Catatan peta (Notes) OpenStreetMap Indonesia yang dibuka dan diselesaikan dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="osmose-title"><h2 id="osmose-title">Issue Osmose</h2><p class="sub" id="osmose-sub">Warning anomali data terdeteksi Osmose di Indonesia</p><div id="osmose"><p class="empty">Issue dan warning Osmose/OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
   </div>
+  </section>
 
   <footer>
-    Data © kontributor <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL).
-    Issue dari <a href="https://osmose.openstreetmap.fr">Osmose</a>. Batas provinsi dari
-    <a href="https://www.geoboundaries.org">geoBoundaries</a> (CC BY 4.0). Proyek dari
-    <a href="https://tasks.hotosm.org">HOT Tasking Manager</a>. Diperbarui otomatis setiap jam.
+    Data © kontributor <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> (ODbL).
+    Issue dari <a href="https://osmose.openstreetmap.fr" rel="noopener">Osmose</a>. Batas provinsi dari
+    <a href="https://www.geoboundaries.org" rel="noopener">geoBoundaries</a> (CC BY 4.0). Proyek dari
+    <a href="https://tasks.hotosm.org" rel="noopener">HOT Tasking Manager</a>. Diperbarui otomatis setiap jam.
   </footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script>
-const fmt = n => (n ?? 0).toLocaleString("id-ID");
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const osmUser = u => `https://www.openstreetmap.org/user/${encodeURIComponent(u)}`;
-const osmMsg = u => `https://www.openstreetmap.org/messages/new/${encodeURIComponent(u)}`;
-const osmCs = id => `https://www.openstreetmap.org/changeset/${id}`;
-const $ = id => document.getElementById(id);
-const empty = t => `<p class="empty">${t}</p>`;
-
-function bars(el, rows, labelFn, valueFn, extraFn = () => "") {
-  if (!rows || !rows.length) { el.innerHTML = empty("Belum ada data."); return; }
-  const max = Math.max(...rows.map(valueFn)) || 1;
-  el.innerHTML = rows.map((r, i) => `
-    <div class="row">
-      <span class="rank">${i + 1}</span>
-      <div class="label"><span class="name">${labelFn(r)}</span>
-        <div class="track"><i style="width:${(valueFn(r) / max * 100).toFixed(1)}%"></i></div></div>
-      <span class="num">${fmt(valueFn(r))}${extraFn(r)}</span>
-    </div>`).join("");
-}
-
-function timeAgo(iso) {
-  if (!iso) return "";
-  const m = Math.round((Date.now() - new Date(iso.replace(" UTC", "Z").replace(" ", "T"))) / 60000);
-  return m < 60 ? `${m} menit lalu` : `${Math.round(m / 60)} jam lalu`;
-}
-
-function delta(now, prev) {
-  if (prev == null || !prev) return "";
-  const p = Math.round((now - prev) / prev * 100);
-  const cls = p > 0 ? "up" : p < 0 ? "down" : "";
-  return `<span class="d ${cls}">${p > 0 ? "+" : ""}${p}% dari kemarin</span>`;
-}
-
-fetch("data.json?" + Date.now()).then(r => r.json()).then(d => {
-  $("meta").innerHTML =
-    `Jendela ${new Date(d.window.start).toLocaleString("id-ID")} – ${new Date(d.window.end).toLocaleString("id-ID")}<br>` +
-    `diperbarui ${timeAgo(d.generated_at)}`;
-  if (d.sample) $("banner").innerHTML =
-    '<div class="banner">Ini data contoh untuk melihat tampilan. Data asli muncul setelah GitHub Actions berjalan.</div>';
-
-  // --- KPI + tren ---------------------------------------------------------
-  const a = d.actions, prev = (d.trend || {}).previous || {};
-  $("kpis").innerHTML = `
-    <div class="kpi"><b>${fmt(d.summary.contributors)}</b><small>kontributor aktif</small>${delta(d.summary.contributors, prev.contributors)}</div>
-    <div class="kpi"><b>${fmt(d.summary.changesets)}</b><small>changeset</small>${delta(d.summary.changesets, prev.changesets)}</div>
-    <div class="kpi create"><b>${fmt(a.create.total)}</b><small>created</small>${delta(a.create.total, prev.create)}</div>
-    <div class="kpi"><b>${fmt(a.modify.total)}</b><small>modified</small>${delta(a.modify.total, prev.modify)}</div>
-    <div class="kpi delete"><b>${fmt(a.delete.total)}</b><small>deleted</small>${delta(a.delete.total, prev.delete)}</div>
-    <div class="kpi"><b>${fmt(d.new_mappers.count)}</b><small>new mapper</small>${delta(d.new_mappers.count, prev.new_mappers)}</div>
-    <div class="kpi"><b>${d.notes ? fmt(d.notes.opened) : "–"}</b><small>catatan peta baru</small></div>
-    <div class="kpi"><b>${d.forum ? fmt(d.forum.active_topics) : "–"}</b><small>topik forum aktif</small></div>`;
-
-  // --- peta ---------------------------------------------------------------
-  if (window.L && d.map_points) {
-    const map = L.map("map", { scrollWheelZoom: false }).setView([-2.5, 118], 5);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18, attribution: '© <a href="https://www.openstreetmap.org/copyright">kontributor OpenStreetMap</a>'
-    }).addTo(map);
-    const css = getComputedStyle(document.documentElement);
-    const col = css.getPropertyValue("--green").trim() || "#418639";
-    d.map_points.forEach(([lat, lon, n, id, user]) => {
-      L.circleMarker([lat, lon], { radius: Math.min(4 + Math.sqrt(n) / 3, 22), color: col, weight: 1, fillOpacity: .35 })
-        .bindPopup(`<a href="${osmCs(id)}" target="_blank" rel="noopener">Changeset #${id}</a><br>${esc(user)} · ${fmt(n)} perubahan`)
-        .addTo(map);
-    });
-  } else { $("map").innerHTML = empty("Peta tidak bisa dimuat."); }
-
-  // --- aktivitas ----------------------------------------------------------
-  bars($("users"), d.top_contributors,
-    r => `<a href="${osmUser(r.user)}" target="_blank" rel="noopener">${esc(r.user)}</a>${r.new_mapper ? '<span class="tag">baru</span>' : ""}`,
-    r => r.changes, r => ` <small>· ${r.changesets} cs</small>`);
-
-  bars($("provs"), d.top_provinces, r => esc(r.province), r => r.changes, r => ` <small>· ${r.users} org</small>`);
-
-  const hrs = d.hours_wib || [];
-  const hmax = Math.max(...hrs, 1);
-  const busiest = hrs.indexOf(Math.max(...hrs));
-  $("hours").innerHTML = hrs.length ? `
-    <div class="hours">${hrs.map((v, i) => `<i title="${String(i).padStart(2, "0")}.00 WIB: ${fmt(v)} perubahan" style="height:${(v / hmax * 100).toFixed(1)}%"></i>`).join("")}</div>
-    <div class="hours-lbl">${hrs.map((_, i) => `<span>${i % 3 === 0 ? i : ""}</span>`).join("")}</div>
-    <p class="sub" style="margin-top:8px">Paling sibuk sekitar pukul ${String(busiest).padStart(2, "0")}.00 WIB.</p>` : empty("Belum ada data.");
-
-  const t = d.trend || {};
-  if (t.daily && t.daily.length > 1) {
-    const dmax = Math.max(...t.daily.map(x => x.changes), 1);
-    $("trend").innerHTML = `<div class="daily">${t.daily.map(x =>
-      `<div title="${fmt(x.changes)} perubahan, ${fmt(x.contributors)} kontributor"><i style="height:${(x.changes / dmax * 100).toFixed(1)}%"></i>
-       <small>${new Date(x.time).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</small></div>`).join("")}</div>`;
-  } else {
-    $("trend").innerHTML = empty(`Riwayat mulai dicatat ${t.first_record ? new Date(t.first_record).toLocaleDateString("id-ID") : "hari ini"}. Grafik muncul setelah 2 hari.`);
-  }
-
-  bars($("tags"), d.top_tags.slice(0, 10), r => `<code>${esc(r.tag)}</code>`, r => r.count);
-  bars($("editors"), (d.top_editors || []).slice(0, 8), r => esc(r.editor), r => r.changesets);
-  bars($("hashtags"), (d.hashtags || []).slice(0, 10), r => `<code>${esc(r.tag)}</code>`, r => r.changesets, () => " cs");
-
-  const tm = d.tasking_manager;
-  if (!tm) { $("tm").innerHTML = empty("Tasking Manager tidak bisa dihubungi saat pembaruan terakhir."); }
-  else {
-    $("tm-sub").textContent = `${fmt(tm.active_24h)} proyek ada aktivitas dalam 24 jam terakhir.`;
-    $("tm").innerHTML = tm.projects.length ? tm.projects.slice(0, 8).map(p =>
-      `<div class="row"><span class="rank">#</span>
-       <span class="label"><a href="${p.url}" target="_blank" rel="noopener">${esc(p.name)}</a>${p.active_24h ? '<span class="tag">aktif</span>' : ""}
-       <br><small class="sub">${esc(p.organisation || "")} · dipetakan ${p.mapped ?? "?"}% · divalidasi ${p.validated ?? "?"}%</small></span>
-       <span class="num"><small>${timeAgo(p.last_updated)}</small></span></div>`).join("") : empty("Tidak ada proyek aktif.");
-  }
-
-  // --- komunitas ----------------------------------------------------------
-  const nm = d.new_mappers;
-  $("nm-sub").textContent = `${fmt(nm.count)} akun yang dibuat dalam ${nm.definition_days} hari terakhir mengedit di Indonesia. Kirim pesan sambutan lewat tombol di samping namanya.`;
-  $("newmappers").innerHTML = nm.list.length ? nm.list.map(u =>
-    `<div class="row"><span class="rank">·</span>
-     <span class="label"><a href="${osmUser(u.name)}" target="_blank" rel="noopener">${esc(u.name)}</a>
-     <br><small class="sub">akun dibuat ${new Date(u.account_created).toLocaleDateString("id-ID")} · ${fmt(u.changes_24h)} perubahan${u.province ? " di " + esc(u.province) : ""}</small></span>
-     <a class="btn" href="${osmMsg(u.name)}" target="_blank" rel="noopener">Kirim sapaan</a></div>`).join("") : empty("Tidak ada new mapper dalam 24 jam terakhir.");
-
-  const ds = d.discussions;
-  $("disc").innerHTML =
-    `<div class="big">${fmt(ds.changesets_with_comments)}</div><p class="sub">${fmt(ds.total_comments)} komentar</p>` +
-    ds.list.slice(0, 8).map(c =>
-      `<div class="row"><span class="rank">${c.comments}</span>
-       <span class="label"><a href="${osmCs(c.id)}" target="_blank" rel="noopener">#${c.id}</a> · ${esc(c.user)}<br><small class="sub">${esc(c.comment)}</small></span>
-       <span class="num"><small>${esc(c.province)}</small></span></div>`).join("");
-
-  const f = d.forum;
-  if (!f) { $("forum").innerHTML = empty("Forum tidak bisa dihubungi saat pembaruan terakhir."); }
-  else {
-    $("forum-sub").innerHTML =
-      `Dari <a href="${f.category_url}" target="_blank" rel="noopener">kategori Indonesia</a> dan topik lain yang menyebut Indonesia. ${fmt(f.new_topics)} topik baru.`;
-    $("forum").innerHTML = `<div class="big">${fmt(f.active_topics)}</div>` + (f.topics.length
-      ? f.topics.slice(0, 10).map(t =>
-        `<div class="row"><span class="rank">${t.posts_count ?? ""}</span>
-         <span class="label"><a href="${t.url}" target="_blank" rel="noopener">${esc(t.title)}</a>${t.new ? '<span class="tag">baru</span>' : ""}
-         <br><small class="sub">${esc(t.source)} · terakhir oleh ${esc(t.last_poster || "?")} · ${timeAgo(t.last_posted_at)}</small></span>
-         <span class="num"><small>${fmt(t.views)} dilihat</small></span></div>`).join("")
-      : empty("Tidak ada topik aktif dalam 24 jam terakhir."));
-  }
-
-  if (d.organised_configured) {
-    $("org-section").hidden = false;
-    bars($("org"), d.organised_editing, r => esc(r.team), r => r.changes,
-      r => ` <small>· ${r.share}% dari total</small>`);
-  }
-
-  // --- kualitas data ------------------------------------------------------
-  const rv = d.review;
-  if (rv) {
-    $("rev-sub").textContent = `Ditandai otomatis karena penghapusan besar atau akun baru dengan edit besar. Bukan berarti salah, hanya layak dilihat. ${fmt(rv.no_comment)} changeset tanpa komentar.`;
-    $("review").innerHTML = `<div class="big">${fmt(rv.flagged_count)}</div>` + (rv.flagged.length ? rv.flagged.slice(0, 10).map(c =>
-      `<div class="row"><span class="rank">!</span>
-       <span class="label"><a href="${osmCs(c.id)}" target="_blank" rel="noopener">#${c.id}</a> · ${esc(c.user)} · ${esc(c.province)}
-       <br>${c.reasons.map(x => `<span class="tag warn" style="margin-left:0;margin-right:4px">${esc(x)}</span>`).join("")}
-       <br><small class="sub">${esc(c.comment)}</small></span>
-       <a class="btn" href="https://osmcha.org/changesets/${c.id}" target="_blank" rel="noopener">OSMCha</a></div>`).join("") : "");
-  }
-
-  const no = d.notes;
-  if (!no) { $("notes").innerHTML = empty("Catatan peta tidak bisa diambil saat pembaruan terakhir."); }
-  else {
-    $("notes").innerHTML = `<div class="pair"><div><div class="big">${fmt(no.opened)}</div><small>dibuka</small></div>
-      <div><div class="big">${fmt(no.closed)}</div><small>diselesaikan</small></div></div>` +
-      no.opened_list.slice(0, 8).map(n =>
-        `<div class="row"><span class="rank">·</span>
-         <span class="label"><a href="${n.url}" target="_blank" rel="noopener">${esc(n.text) || "(tanpa teks)"}</a>
-         <br><small class="sub">${esc(n.by)} · ${esc(n.province)} · ${timeAgo(n.time)}</small></span>
-         <span class="num"></span></div>`).join("");
-  }
-
-  const o = d.osmose;
-  if (!o) { $("osmose").innerHTML = empty("Osmose tidak bisa dihubungi saat pembaruan terakhir."); }
-  else {
-    const useNew = o.top_new && o.top_new.length;
-    $("osmose-sub").textContent = useNew
-      ? `Bertambah paling banyak sejak ${new Date(o.compared_with).toLocaleString("id-ID")}. Total issue terbuka: ${fmt(o.total_open)}.`
-      : `Jumlah issue terbuka saat ini (perbandingan 24 jam tersedia setelah situs berjalan sehari). Total: ${fmt(o.total_open)}.`;
-    bars($("osmose"), useNew ? o.top_new : o.top_open,
-      r => `${esc(r.title)}<span class="tag lvl-${r.level}">${r.level}</span>`,
-      r => useNew ? r.change_24h : r.count,
-      r => useNew ? ` <small>/ ${fmt(r.count)}</small>` : "");
-  }
-}).catch(e => {
-  $("meta").textContent = "Gagal memuat data.json";
-  console.error(e);
-});
-</script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

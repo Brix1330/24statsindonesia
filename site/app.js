@@ -1,0 +1,640 @@
+document.addEventListener("dragstart", (e) => {
+  if (e.target.closest && e.target.closest("button, .btn, [role='button']")) {
+    e.preventDefault();
+  }
+});
+
+const loadMoreState = new Map();
+
+function renderWithLoadMore(
+  containerId,
+  items,
+  renderFn,
+  limit = 10,
+  prefixHTML = "",
+) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  if (!items || !items.length) {
+    // Ganti teks placeholder di HTML (untuk crawler tanpa JS) dengan keadaan kosong asli
+    el.innerHTML = prefixHTML || empty("Belum ada data");
+    return;
+  }
+
+  const state = loadMoreState.get(containerId) || { expanded: false };
+  loadMoreState.set(containerId, state);
+
+  const toShow = state.expanded ? items : items.slice(0, limit);
+  const rowsHTML = toShow.map((item, i) => renderFn(item, i)).join("");
+  el.innerHTML = prefixHTML + rowsHTML;
+
+  if (items.length > limit) {
+    const wrap = document.createElement("div");
+    wrap.className = "load-more-wrap";
+    const btn = document.createElement("button");
+    btn.className = "btn load-more-btn";
+    btn.draggable = false;
+    btn.setAttribute("aria-expanded", state.expanded);
+    const iconName = state.expanded ? "chevron-up" : "chevron-down";
+    const label = state.expanded ? "Muat lebih sedikit" : "Muat lebih banyak";
+    btn.innerHTML = `${icon(iconName)}${label}`;
+    btn.addEventListener("click", () => {
+      state.expanded = !state.expanded;
+      renderWithLoadMore(containerId, items, renderFn, limit, prefixHTML);
+      if (!state.expanded) {
+        const section = el.closest("section");
+        if (section) {
+          section.scrollIntoView({ behavior: "auto", block: "start" });
+        }
+      }
+    });
+    wrap.appendChild(btn);
+    el.appendChild(wrap);
+  }
+
+  if (window.lucide) lucide.createIcons();
+}
+
+const fmt = (n) => (n ?? 0).toLocaleString("id-ID");
+const esc = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const PROVINCE_ID = {
+  "Aceh": "Aceh",
+  "Bali": "Bali",
+  "Bangka-Belitung Islands": "Kepulauan Bangka Belitung",
+  "Banten": "Banten",
+  "Bengkulu": "Bengkulu",
+  "Central Java": "Jawa Tengah",
+  "Central Kalimantan": "Kalimantan Tengah",
+  "Central Sulawesi": "Sulawesi Tengah",
+  "East Java": "Jawa Timur",
+  "East Kalimantan": "Kalimantan Timur",
+  "East Nusa Tenggara": "Nusa Tenggara Timur",
+  "Gorontalo": "Gorontalo",
+  "Jakarta Special Capital Region": "DKI Jakarta",
+  "Jambi": "Jambi",
+  "Lampung": "Lampung",
+  "Maluku": "Maluku",
+  "North Kalimantan": "Kalimantan Utara",
+  "North Maluku": "Maluku Utara",
+  "North Sulawesi": "Sulawesi Utara",
+  "North Sumatra": "Sumatera Utara",
+  "Papua": "Papua",
+  "Riau Islands": "Kepulauan Riau",
+  "Riau": "Riau",
+  "South Kalimantan": "Kalimantan Selatan",
+  "South Sulawesi": "Sulawesi Selatan",
+  "South Sumatra": "Sumatera Selatan",
+  "Southeast Sulawesi": "Sulawesi Tenggara",
+  "Special Region of Yogyakarta": "DI Yogyakarta",
+  "West Java": "Jawa Barat",
+  "West Kalimantan": "Kalimantan Barat",
+  "West Nusa Tenggara": "Nusa Tenggara Barat",
+  "West Papua": "Papua Barat",
+  "West Sulawesi": "Sulawesi Barat",
+  "West Sumatra": "Sumatera Barat",
+};
+const provID = (n) => PROVINCE_ID[n] ?? n;
+const osmUser = (u) =>
+  `https://www.openstreetmap.org/user/${encodeURIComponent(u)}`;
+const osmMsg = (u) =>
+  `https://www.openstreetmap.org/messages/new/${encodeURIComponent(u)}`;
+const osmCs = (id) => `https://www.openstreetmap.org/changeset/${id}`;
+const osmchaHashtag = (tag) =>
+  `https://osmcha.org/?filters=${encodeURIComponent(JSON.stringify({ comment: [{ label: tag, value: tag }] }))}`;
+const $ = (id) => document.getElementById(id);
+const empty = (t) => `<p class="empty">${t}</p>`;
+const icon = (name) =>
+  `<i data-lucide="${name}" class="icon" stroke-width="1.5" aria-hidden="true"></i>`;
+const listDot = `<span class="list-dot" aria-hidden="true"></span>`;
+
+function rankedRow({ rank, label, title, value, width, peak = false }) {
+  return `<div class="row"><span class="rank">${rank}</span><div class="label"><span class="name" title="${esc(title)}">${label}</span><div class="track"><i class="${peak ? "peak" : ""}" style="width:${width.toFixed(1)}%"></i></div></div><span class="num">${value}</span></div>`;
+}
+
+function infoRow(rank, label, trailing) {
+  return `<div class="row"><span class="rank">${rank}</span><span class="label">${label}</span>${trailing}</div>`;
+}
+
+function kpi(value, label, deltaHTML = "") {
+  return `<div class="kpi"><b>${value}</b><small>${label}</small>${deltaHTML}</div>`;
+}
+
+function bigStat(value) {
+  return `<div class="big">${value}</div>`;
+}
+
+function btnLink(href, iconName, label) {
+  return `<a class="btn" href="${href}" target="_blank" rel="noopener" draggable="false">${icon(iconName)}${label}</a>`;
+}
+
+function bars(el, rows, labelFn, valueFn, extraFn = () => "") {
+  if (!rows || !rows.length) {
+    el.innerHTML = empty("Belum ada data");
+    return;
+  }
+  const max = Math.max(...rows.map(valueFn)) || 1;
+  el.innerHTML = rows
+    .map((r, i) => {
+      const val = valueFn(r);
+      const label = labelFn(r);
+      const plainLabel = label
+        .replace(/<[^>]*>/g, "")
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&amp;/g, "&");
+      return rankedRow({
+        rank: i + 1,
+        label,
+        title: plainLabel,
+        value: `${fmt(val)}${extraFn(r)}`,
+        width: (val / max) * 100,
+        peak: i === 0,
+      });
+    })
+    .join("");
+}
+
+function timeAgo(iso) {
+  if (!iso) return "";
+  const m = Math.round(
+    (Date.now() - new Date(iso.replace(" UTC", "Z").replace(" ", "T"))) / 60000,
+  );
+  if (m < 60) return `${m} menit lalu`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} jam lalu`;
+  const d = Math.round(h / 24);
+  if (d < 30) return `${d} hari lalu`;
+  const mo = Math.round(d / 30);
+  if (mo < 12) return `${mo} bulan lalu`;
+  const y = Math.round(mo / 12);
+  return `${y} tahun lalu`;
+}
+
+function delta(now, prev) {
+  if (prev == null || !prev) return "";
+  const p = Math.round(((now - prev) / prev) * 100);
+  const cls = p > 0 ? "up" : p < 0 ? "down" : "";
+  return `<span class="d ${cls}">${p > 0 ? "+" : ""}${p}% vs kemarin</span>`;
+}
+
+const useSample = new URLSearchParams(location.search).has("sample");
+// Halaman contoh (?sample=1) adalah duplikat halaman utama: jangan indeks
+if (useSample) {
+  const robotsMeta = document.querySelector('meta[name="robots"]');
+  if (robotsMeta) robotsMeta.content = "noindex, follow";
+}
+const primary = useSample ? "sample.data.json" : "data.json";
+const backup = useSample ? "data.json" : "sample.data.json";
+
+fetch(primary + "?" + Date.now())
+  .then((r) => {
+    if (!r.ok) throw new Error("not ok");
+    return r.json();
+  })
+  .catch(() =>
+    fetch(backup + "?" + Date.now()).then((r) => {
+      if (!r.ok) throw new Error("not ok");
+      return r.json();
+    }),
+  )
+  .then((d) => {
+    const win = d.window || {};
+    const winText =
+      win.start && win.end
+        ? `Jendela ${new Date(win.start).toLocaleString("id-ID")} – ${new Date(win.end).toLocaleString("id-ID")}`
+        : "Jendela 24 jam terakhir";
+    $("meta").innerHTML =
+      `<span>${esc(winText)}</span>` +
+      `<span class="meta-live">diperbarui ${timeAgo(d.generated_at)}</span>`;
+    if (d.sample)
+      $("banner").innerHTML =
+        '<div class="banner">Data contoh — data asli muncul setelah GitHub Actions berjalan</div>';
+
+    // --- KPI + tren ---------------------------------------------------------
+    const emptyTotals = { total: 0 };
+    const a = d.actions || {
+      create: emptyTotals,
+      modify: emptyTotals,
+      delete: emptyTotals,
+    };
+    const sum = d.summary || {};
+    const prev = (d.trend || {}).previous || {};
+    const nmCount = (d.new_mappers || {}).count;
+    $("kpis").innerHTML = [
+      kpi(fmt(sum.contributors), "kontributor aktif", delta(sum.contributors, prev.contributors)),
+      kpi(fmt(sum.changesets), "changeset", delta(sum.changesets, prev.changesets)),
+      kpi(fmt((a.create || {}).total), "dibuat", delta((a.create || {}).total, prev.create)),
+      kpi(fmt((a.modify || {}).total), "diubah", delta((a.modify || {}).total, prev.modify)),
+      kpi(fmt((a.delete || {}).total), "dihapus", delta((a.delete || {}).total, prev.delete)),
+      kpi(fmt(nmCount), "mapper baru", delta(nmCount, prev.new_mappers)),
+      kpi(d.notes ? fmt(d.notes.opened) : "–", "catatan peta baru"),
+      kpi(d.forum ? fmt(d.forum.active_topics) : "–", "topik forum aktif"),
+    ].join("");
+
+    // --- peta ---------------------------------------------------------------
+    if (window.L && Array.isArray(d.map_points) && d.map_points.length) {
+      const initialView = { center: [-2.5, 118], zoom: 5 };
+      const map = L.map("map", { scrollWheelZoom: false }).setView(
+        initialView.center,
+        initialView.zoom,
+      );
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution:
+          '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">kontributor OpenStreetMap</a>',
+      }).addTo(map);
+
+      let lastZoomTime = 0;
+      const ZOOM_COOLDOWN = 200;
+      const container = map.getContainer();
+
+      const toast = document.createElement("div");
+      toast.className = "map-toast";
+      toast.textContent = "Tekan Shift + Scroll untuk zoom";
+      container.appendChild(toast);
+
+      let toastShown = sessionStorage.getItem("map-scroll-toast-shown");
+
+      container.addEventListener(
+        "wheel",
+        (e) => {
+          if (!e.shiftKey && !toastShown) {
+            toastShown = true;
+            sessionStorage.setItem("map-scroll-toast-shown", "1");
+            toast.classList.add("show");
+            setTimeout(() => toast.classList.remove("show"), 8000);
+          }
+
+          if (!e.shiftKey) return;
+          const delta = e.deltaY || e.deltaX;
+          if (delta === 0) return;
+          const now = Date.now();
+          if (now - lastZoomTime < ZOOM_COOLDOWN) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+          lastZoomTime = now;
+          e.preventDefault();
+          e.stopPropagation();
+          if (delta < 0) map.zoomIn();
+          else map.zoomOut();
+        },
+        { passive: false },
+      );
+
+      container.addEventListener("mousedown", (e) => {
+        if (e.shiftKey && e.button === 1) {
+          e.preventDefault();
+          map.setView(initialView.center, initialView.zoom, { animate: true });
+        }
+      });
+
+      const css = getComputedStyle(document.documentElement);
+      const col = css.getPropertyValue("--color-primary").trim();
+      d.map_points.forEach(([lat, lon, n, id, user]) => {
+        const radius = Math.min(4 + Math.sqrt(n) / 3, 22);
+        L.circleMarker([lat, lon], {
+          radius,
+          color: col,
+          weight: 1.5,
+          fillColor: col,
+          fillOpacity: 0.25,
+        })
+          .bindPopup(
+            `<a href="${osmCs(id)}" target="_blank" rel="noopener">Changeset #${id}</a><br>${esc(user)} · ${fmt(n)} perubahan`,
+          )
+          .addTo(map);
+      });
+    } else {
+      $("map").innerHTML = empty(
+        window.L ? "Belum ada data sebaran edit" : "Peta tidak bisa dimuat",
+      );
+    }
+
+    // --- aktivitas ----------------------------------------------------------
+    const topContributors = d.top_contributors || [];
+    const topContributorsMax =
+      Math.max(...topContributors.map((x) => x.changes)) || 1;
+    renderWithLoadMore("users", topContributors, (r, i) => {
+      const userName = esc(r.user);
+      return rankedRow({
+        rank: i + 1,
+        label: `<a href="${osmUser(r.user)}" target="_blank" rel="noopener" title="${userName}">${userName}</a>`,
+        title: r.user,
+        value: `${fmt(r.changes)} <small>· ${r.changesets} cs</small>`,
+        width: (r.changes / topContributorsMax) * 100,
+        peak: i === 0,
+      });
+    });
+
+    const topProvinces = d.top_provinces || [];
+    const topProvincesMax =
+      Math.max(...topProvinces.map((x) => x.changes)) || 1;
+    renderWithLoadMore("provs", topProvinces, (r, i) => {
+      const provName = esc(provID(r.province));
+      return rankedRow({
+        rank: i + 1,
+        label: provName,
+        title: provID(r.province),
+        value: `${fmt(r.changes)} <small>· ${r.users} org</small>`,
+        width: (r.changes / topProvincesMax) * 100,
+        peak: i === 0,
+      });
+    });
+
+    const hrs = Array.isArray(d.hours_wib) ? d.hours_wib : [];
+    const hmax = Math.max(...hrs, 1);
+    const busiest = hrs.indexOf(Math.max(...hrs));
+    $("hours").innerHTML = hrs.length
+      ? `
+    <div class="hours">${hrs.map((v, i) => `<i class="${i === busiest ? "peak" : ""}" title="${String(i).padStart(2, "0")}.00 WIB: ${fmt(v)} perubahan" style="height:${((v / hmax) * 100).toFixed(1)}%"></i>`).join("")}</div>
+    <div class="hours-lbl">${hrs.map((_, i) => `<span>${i % 3 === 0 ? i : ""}</span>`).join("")}</div>
+    <p class="sub hours-note">Paling sibuk sekitar pukul ${String(busiest).padStart(2, "0")}.00 WIB</p>`
+      : empty("Belum ada data");
+
+    const t = d.trend || {};
+
+    if (t.daily && t.daily.length > 1) {
+      const dmax = Math.max(...t.daily.map((x) => x.changes), 1);
+      const peakIdx = t.daily.reduce(
+        (i, x, idx) => (x.changes > t.daily[i].changes ? idx : i),
+        0,
+      );
+      $("trend").innerHTML = `<div class="daily">${t.daily
+        .map(
+          (x, i) =>
+            `<div title="${fmt(x.changes)} perubahan, ${fmt(x.contributors)} kontributor"><i class="${i === peakIdx ? "peak" : ""}" style="flex:${(x.changes / dmax).toFixed(3)} 1 0"></i>
+       <small>${new Date(x.time).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</small></div>`,
+        )
+        .join("")}</div>`;
+    } else {
+      $("trend").innerHTML = empty(
+        `Riwayat mulai dicatat ${t.first_record ? new Date(t.first_record).toLocaleDateString("id-ID") : "hari ini"}. Grafik muncul setelah 2 hari`,
+      );
+    }
+
+    bars(
+      $("tags"),
+      (d.top_tags || []).slice(0, 10),
+      (r) => `<code>${esc(r.tag)}</code>`,
+      (r) => r.count,
+    );
+    bars(
+      $("editors"),
+      (d.top_editors || []).slice(0, 8),
+      (r) => esc(r.editor),
+      (r) => r.changesets,
+    );
+    bars(
+      $("hashtags"),
+      (d.hashtags || []).slice(0, 10),
+      (r) =>
+        `<a href="${osmchaHashtag(r.tag)}" target="_blank" rel="noopener" title="${esc(r.tag)}"><code>${esc(r.tag)}</code></a>`,
+      (r) => r.changesets,
+      () => " cs",
+    );
+
+    const tm = d.tasking_manager;
+    if (!tm) {
+      $("tm").innerHTML = empty(
+        "Tasking Manager tidak bisa dihubungi saat pembaruan terakhir",
+      );
+    } else {
+      $("tm-sub").textContent =
+        `${fmt(tm.active_24h)} proyek ada aktivitas dalam 24 jam terakhir`;
+      $("tm").innerHTML = tm.projects.length
+        ? tm.projects
+            .slice(0, 8)
+            .map((p, i) => {
+              const projectName = esc(p.name);
+              const orgName = esc(p.organisation || "");
+              const mappedPct = p.mapped ?? "?";
+              const validatedPct = p.validated ?? "?";
+              return infoRow(
+                i + 1,
+                `<a href="${p.url}" target="_blank" rel="noopener" title="${projectName}">${projectName}</a>${p.active_24h ? '<span class="tag">aktif</span>' : ""}<br><small class="sub" title="${orgName} · ${mappedPct}% dipetakan · ${validatedPct}% divalidasi">${orgName} · ${mappedPct}% dipetakan · ${validatedPct}% divalidasi</small>`,
+                `<span class="num"><small>${timeAgo(p.last_updated)}</small></span>`,
+              );
+            })
+            .join("")
+        : empty("Tidak ada proyek aktif");
+    }
+
+    // --- komunitas ----------------------------------------------------------
+    const nm = d.new_mappers || { count: 0, definition_days: 30, list: [] };
+    const nmList = Array.isArray(nm.list) ? nm.list : [];
+    $("nm-sub").textContent =
+      `${fmt(nm.count)} akun yang dibuat dalam ${nm.definition_days ?? 30} hari terakhir mengedit di Indonesia. Kirim pesan sambutan lewat tombol di samping namanya.`;
+    if (nmList.length) {
+      renderWithLoadMore("newmappers", nmList, (u, i) => {
+        const userName = esc(u.name);
+        const meta = [
+          `akun dibuat ${new Date(u.account_created).toLocaleDateString("id-ID")}`,
+        ];
+        const metaPlain = [...meta];
+        if (u.changes_24h != null) {
+          const t = `${fmt(u.changes_24h)} perubahan`;
+          meta.push(t);
+          metaPlain.push(t);
+        }
+        if (u.province) {
+          meta.push(`di ${esc(provID(u.province))}`);
+          metaPlain.push(`di ${provID(u.province)}`);
+        }
+        return infoRow(
+          listDot,
+          `<a href="${osmUser(u.name)}" target="_blank" rel="noopener" title="${userName}">${userName}</a><small class="sub" title="${esc(metaPlain.join(" · "))}">${meta.join(" · ")}</small>`,
+          btnLink(osmMsg(u.name), "message-circle", "Sapa"),
+        );
+      });
+    } else {
+      $("newmappers").innerHTML = empty(
+        "Tidak ada mapper baru dalam 24 jam terakhir",
+      );
+    }
+
+    const ds = d.discussions || {
+      changesets_with_comments: 0,
+      total_comments: 0,
+      list: [],
+    };
+    const dsList = ds.list || [];
+    const discPrefix = `${bigStat(fmt(ds.changesets_with_comments))}<p class="sub">${fmt(ds.total_comments)} komentar</p>`;
+    if (dsList.length) {
+      renderWithLoadMore(
+        "disc",
+        dsList,
+        (c, i) => {
+          const commentText = esc(c.comment);
+          return infoRow(
+            c.comments,
+            `<a href="${osmCs(c.id)}" target="_blank" rel="noopener">#${c.id}</a> · ${esc(c.user)}<br><small class="sub" title="${commentText}">${commentText}</small>`,
+            `<span class="num"><small>${esc(provID(c.province))}</small></span>`,
+          );
+        },
+        10,
+        discPrefix,
+      );
+    } else {
+      $("disc").innerHTML = discPrefix + empty("Tidak ada diskusi");
+    }
+
+    const f = d.forum;
+    if (!f) {
+      $("forum").innerHTML = empty(
+        "Forum tidak bisa dihubungi saat pembaruan terakhir",
+      );
+    } else {
+      $("forum-sub").innerHTML =
+        `Dari <a href="${f.category_url}" target="_blank" rel="noopener">kategori Indonesia</a> dan topik lain yang menyebut Indonesia. ${fmt(f.new_topics)} topik baru.`;
+      const forumPrefix = bigStat(fmt(f.active_topics));
+      const topics = f.topics || [];
+      if (topics.length) {
+        renderWithLoadMore(
+          "forum",
+          topics,
+          (t, i) => {
+            const topicTitle = esc(t.title);
+            return infoRow(
+              t.posts_count ?? "",
+              `<a href="${t.url}" target="_blank" rel="noopener" title="${topicTitle}">${topicTitle}</a><br><small class="sub">${esc(t.source)} · terakhir oleh ${esc(t.last_poster || "?")} · ${timeAgo(t.last_posted_at)}</small>`,
+              `<span class="num"><small>${fmt(t.views)} dilihat</small></span>`,
+            );
+          },
+          10,
+          forumPrefix,
+        );
+      } else {
+        $("forum").innerHTML =
+          forumPrefix + empty("Tidak ada topik aktif dalam 24 jam terakhir");
+      }
+    }
+
+    if (d.organised_configured) {
+      $("org-section").hidden = false;
+      const orgData = d.organised_editing || [];
+      if (orgData.length) {
+        const orgMax = Math.max(...orgData.map((x) => x.changes)) || 1;
+        renderWithLoadMore("org", orgData, (r, i) => {
+          const teamName = esc(r.team);
+          return rankedRow({
+            rank: i + 1,
+            label: teamName,
+            title: r.team,
+            value: `${fmt(r.changes)} <small>· ${r.share}% dari total</small>`,
+            width: (r.changes / orgMax) * 100,
+          });
+        });
+      } else {
+        $("org").innerHTML = empty("Belum ada data");
+      }
+    }
+
+    // --- kualitas data ------------------------------------------------------
+    const rv = d.review;
+    if (rv) {
+      $("rev-sub").textContent =
+        `Ditandai otomatis karena penghapusan besar atau akun baru dengan edit besar. Bukan berarti salah, hanya layak dilihat. ${fmt(rv.no_comment)} changeset tanpa komentar`;
+      const reviewPrefix = bigStat(fmt(rv.flagged_count));
+      const flagged = rv.flagged || [];
+      if (flagged.length) {
+        renderWithLoadMore(
+          "review",
+          flagged,
+          (c, i) => {
+            const commentText = esc(c.comment);
+            return infoRow(
+              i + 1,
+              `<a href="${osmCs(c.id)}" target="_blank" rel="noopener">#${c.id}</a> · ${esc(c.user)} · ${esc(provID(c.province))}<br>${c.reasons.map((x) => `<span class="tag warn">${esc(x)}</span>`).join(" ")}<br><small class="sub" title="${commentText}">${commentText}</small>`,
+              btnLink(`https://osmcha.org/changesets/${c.id}`, "external-link", "OSMCha"),
+            );
+          },
+          10,
+          reviewPrefix,
+        );
+      } else {
+        $("review").innerHTML = reviewPrefix;
+      }
+    } else {
+      $("review").innerHTML = empty("Belum ada data");
+    }
+
+    const no = d.notes;
+    if (!no) {
+      $("notes").innerHTML = empty(
+        "Catatan peta tidak bisa diambil saat pembaruan terakhir",
+      );
+    } else {
+      const notesPrefix = `<div class="pair"><div>${bigStat(fmt(no.opened))}<small>dibuka</small></div><div>${bigStat(fmt(no.closed))}<small>diselesaikan</small></div></div>`;
+      const openedList = no.opened_list || [];
+      if (openedList.length) {
+        renderWithLoadMore(
+          "notes",
+          openedList,
+          (n, i) => {
+            const noteText = esc(n.text) || "(tanpa teks)";
+            return infoRow(
+              listDot,
+              `<a href="${n.url}" target="_blank" rel="noopener" title="${noteText}">${noteText}</a><br><small class="sub">${esc(n.by)} · ${esc(provID(n.province))} · ${timeAgo(n.time)}</small>`,
+              `<span class="num"></span>`,
+            );
+          },
+          10,
+          notesPrefix,
+        );
+      } else {
+        $("notes").innerHTML = notesPrefix;
+      }
+    }
+
+    const o = d.osmose;
+    if (!o) {
+      $("osmose").innerHTML = empty(
+        "Osmose tidak bisa dihubungi saat pembaruan terakhir",
+      );
+    } else {
+      const useNew = o.top_new && o.top_new.length;
+      $("osmose-sub").textContent = useNew
+        ? `Bertambah paling banyak sejak ${new Date(o.compared_with).toLocaleString("id-ID")}. Total issue terbuka: ${fmt(o.total_open)}.`
+        : `Jumlah issue terbuka saat ini (perbandingan 24 jam tersedia setelah situs berjalan sehari). Total: ${fmt(o.total_open)}.`;
+      const osmoseData = useNew ? o.top_new : o.top_open;
+      if (osmoseData && osmoseData.length) {
+        const maxVal = Math.max(
+          ...osmoseData.map((r) => (useNew ? r.change_24h : r.count)),
+          1,
+        );
+        renderWithLoadMore("osmose", osmoseData, (r, i) => {
+          const titleText = esc(r.title);
+          return rankedRow({
+            rank: i + 1,
+            label: `${titleText}<span class="tag lvl-${r.level}">${r.level}</span>`,
+            title: r.title,
+            value: `${fmt(useNew ? r.change_24h : r.count)}${useNew ? ` <small>/ ${fmt(r.count)}</small>` : ""}`,
+            width: ((useNew ? r.change_24h : r.count) / maxVal) * 100,
+          });
+        });
+      } else {
+        $("osmose").innerHTML = empty("Belum ada data");
+      }
+    }
+
+    if (window.lucide) lucide.createIcons();
+  })
+  .catch((e) => {
+    $("meta").innerHTML = `<span>Gagal memuat data</span>`;
+    // Placeholder statis (untuk crawler tanpa JS) jangan tertinggal saat data gagal dimuat
+    document
+      .querySelectorAll(".empty")
+      .forEach((el) => (el.textContent = "Data tidak bisa dimuat saat ini"));
+    console.error(e);
+  });
