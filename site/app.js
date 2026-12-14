@@ -376,22 +376,48 @@ fetch(primary + "?" + Date.now())
       toast.textContent = "Tekan Shift + Scroll untuk zoom";
       container.appendChild(toast);
 
-      let toastShown = sessionStorage.getItem("map-scroll-toast-shown");
+      let toastTimer = null;
+      let lastWheelTime = 0;
+      let wheelAccum = 0;
+      let toastShownThisGesture = false;
+      let shiftZoomDone = false;
+
+      const hideToast = () => {
+        toast.classList.remove("show");
+        clearTimeout(toastTimer);
+        toastTimer = null;
+      };
+
+      const showToast = () => {
+        if (shiftZoomDone) return;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(hideToast, 3500);
+      };
 
       container.addEventListener(
         "wheel",
         (e) => {
-          if (!e.shiftKey && !toastShown) {
-            toastShown = true;
-            sessionStorage.setItem("map-scroll-toast-shown", "1");
-            toast.classList.add("show");
-            setTimeout(() => toast.classList.remove("show"), 8000);
+          const now = Date.now();
+          if (e.shiftKey) {
+            hideToast();
+          } else {
+            if (now - lastWheelTime > 500) {
+              wheelAccum = 0;
+              toastShownThisGesture = false;
+            }
+            const factor = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+            wheelAccum += Math.abs(e.deltaY || e.deltaX || 0) * factor;
+            if (!toastShownThisGesture && wheelAccum >= 50) {
+              toastShownThisGesture = true;
+              showToast();
+            }
           }
+          lastWheelTime = now;
 
           if (!e.shiftKey) return;
           const delta = e.deltaY || e.deltaX;
           if (delta === 0) return;
-          const now = Date.now();
           if (now - lastZoomTime < ZOOM_COOLDOWN) {
             e.preventDefault();
             e.stopPropagation();
@@ -400,6 +426,7 @@ fetch(primary + "?" + Date.now())
           lastZoomTime = now;
           e.preventDefault();
           e.stopPropagation();
+          shiftZoomDone = true;
           if (delta < 0) map.zoomIn();
           else map.zoomOut();
         },
@@ -408,6 +435,7 @@ fetch(primary + "?" + Date.now())
 
       container.addEventListener("mousedown", (e) => {
         if (e.shiftKey && e.button === 1) {
+          hideToast();
           e.preventDefault();
           map.setView(initialView.center, initialView.zoom, { animate: true });
         }
