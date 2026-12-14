@@ -31,7 +31,7 @@ Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis
 
 1. GitHub Actions menjalankan `scripts/build_stats.py` setiap jam (menit ke-23 UTC; Python 3.12, hanya pustaka standar).
 2. Skrip itu mengambil changeset yang menyentuh kotak Indonesia dari OSM API, replikasi diff per jam untuk tag dan jumlah created/modified/deleted, profil pengguna, Osmose, forum Discourse, Notes, Tasking Manager, daftar edit terorganisir, lalu menulis hasilnya ke `site/data.json`.
-3. `scripts/seo_render.py` menstempel `{{SITE_URL}}` di `site/index.html`, `site/robots.txt`, dan `site/sitemap.xml` (termasuk menyegarkan `<lastmod>` sitemap dari `generated_at`). Placeholder tetap disimpan di repo; hasil stempel hanya hidup di artefak Pages.
+3. `scripts/seo_render.py` menstempel `{{SITE_URL}}` di `site/index.html`, `site/robots.txt`, dan `site/sitemap.xml` (termasuk menyegarkan `<lastmod>` sitemap dari `generated_at`), serta mengisi token Google Search Console ke `<meta name="google-site-verification">` bila variable `GOOGLE_SITE_VERIFICATION` diisi (bila kosong, baris meta dihapus). Placeholder tetap disimpan di repo; hasil stempel hanya hidup di artefak Pages.
 4. Folder `site/` diunggah sebagai artefak GitHub Pages. Sisi browser, `site/index.html` adalah kerangka halaman, sedangkan `site/app.js` (dengan `site/styles.css`) yang mengambil `data.json` dan menggambar peta, grafik, dan tabel. Jika `data.json` tidak tersedia, halaman memakai `site/sample.data.json` sebagai cadangan, dan `?sample=1` selalu memaksa data contoh (dengan banner "data contoh").
 
 Folder `cache/` (disimpan dengan actions/cache di CI) berisi ringkasan diff per jam, batas provinsi (`provinces.geojson`), snapshot Osmose, dan riwayat tren: supaya tiap jam hanya memproses satu file diff baru. Build berhenti jika lebih dari 20% chunk data pengguna gagal diambil, agar data parsial tidak terbit diam-diam.
@@ -77,6 +77,7 @@ Buka `http://127.0.0.1:8000/`: atau `http://127.0.0.1:8000/?sample=1` untuk mema
 | Secret `TELEGRAM_BOT_TOKEN` | Token bot dari @BotFather (opsional; kosong = ringkasan Telegram dilewati). |
 | Secret `TELEGRAM_CHAT_ID` | `@namachannel` (channel publik) atau ID angka grup, misalnya `-1001234567890`. |
 | Variable `SITE_URL` | Opsional, untuk domain khusus. Kosong = otomatis `https://<owner>.github.io/<repo>/`. |
+| Variable `GOOGLE_SITE_VERIFICATION` | Opsional, token `<meta name="google-site-verification">` dari Google Search Console (Settings → Secrets and variables → Actions → Variables, bukan Secrets — token ini memang tampil publik di HTML). Kosong = tag tidak diterbitkan. Isi dengan token milik Anda sendiri per fork; jangan menaruh token situs lain. Lokal: set env ini sebelum menjalankan `scripts/seo_render.py`. |
 | Konstanta di `scripts/build_stats.py` | `NEW_MAPPER_DAYS` (bawaan 30) dan `MAX_CHANGESET_SPAN_DEG` (bawaan 5). |
 
 Ringkasan Telegram dikirim sekali sehari sekitar pukul 07.23 WIB (run terjadwal pukul 00.23 UTC); pesan diberi label ringkasan otomatis. Untuk mencoba langsung, buka tab Actions, pilih **Run workflow**, centang **Kirim ringkasan ke Telegram sekarang**. Token tidak pernah tertulis di kode.
@@ -87,7 +88,7 @@ Ringkasan Telegram dikirim sekali sehari sekitar pukul 07.23 WIB (run terjadwal 
 .github/workflows/update.yml   # jadwal tiap jam, build, SEO stamp, deploy Pages, Telegram
 config/organised_editing.json  # daftar tim edit terorganisir
 scripts/build_stats.py         # pengambil & pengolah semua data -> site/data.json
-scripts/seo_render.py          # stempel SITE_URL ke index/robots/sitemap (hanya di artefak Pages)
+scripts/seo_render.py          # stempel SITE_URL & verifikasi Google ke index/robots/sitemap (hanya di artefak Pages)
 scripts/telegram_summary.py    # ringkasan harian Telegram (opsional)
 site/index.html                # kerangka halaman
 site/app.js                    # fetch data.json (fallback sample) & render UI/peta
