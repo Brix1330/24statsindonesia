@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# Halaman & data contoh tidak perlu diindeks: kanonis ke halaman utama
+Disallow: /sample.data.json
+Disallow: /*?sample*
+
+Sitemap: {{SITE_URL}}sitemap.xml

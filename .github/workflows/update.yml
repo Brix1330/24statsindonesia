@@ -44,6 +44,12 @@ jobs:
           OSM_USER_AGENT: "24hoursosmstatsindonesia/1.0 (+https://github.com/${{ github.repository }})"
         run: python scripts/build_stats.py
 
+      # SITE_URL kosong = otomatis https://<owner>.github.io/<repo>/
+      - name: Stamp SEO URLs
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: python scripts/seo_render.py
+
       - name: Save cache
         if: always()
         uses: actions/cache/save@v4
@@ -81,6 +87,7 @@ jobs:
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      SITE_URL: ${{ vars.SITE_URL }}
       TELEGRAM_HOUR_UTC: "0"   # 0 UTC = sekitar 07.23 WIB
       FORCE_TELEGRAM: ${{ inputs.kirim_telegram && '1' || '0' }}
     steps:
