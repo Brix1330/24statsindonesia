@@ -24,6 +24,7 @@ import os
 import re
 import sys
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -81,6 +82,9 @@ START = NOW - timedelta(hours=24)
 # HTTP
 # ---------------------------------------------------------------------------
 
+NET_ERRORS = (urllib.error.URLError, OSError, json.JSONDecodeError, UnicodeDecodeError)
+
+
 def http_get(url, timeout=120, retries=3):
     last = None
     for attempt in range(1, retries + 1):
@@ -107,7 +111,7 @@ def http_get(url, timeout=120, retries=3):
                     return buf.getvalue()
                 else:
                     return r.read()
-        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+        except (urllib.error.URLError, OSError) as e:
             last = e
             print(f"  ! {url} percobaan {attempt}: {e}", file=sys.stderr)
             time.sleep(5 * attempt)
@@ -255,7 +259,7 @@ def fetch_users(uids):
         print(f"  user {chunk_no}/{total_chunks}")
         try:
             data = get_json(f"{OSM_API}/users.json?users={chunk}")
-        except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError, KeyError, TimeoutError, ConnectionError) as e:
+        except NET_ERRORS as e:
             failed_chunks += 1
             print(f"  ! gagal ambil user chunk {chunk_no}: {e}", file=sys.stderr)
             continue
@@ -378,7 +382,7 @@ def fetch_osmose():
         q = urllib.parse.urlencode({"country": "indonesia*", "item": "xxxx", "level": level})
         try:
             data = get_json(f"{OSMOSE}?{q}", timeout=300)
-        except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError, TimeoutError, ConnectionError) as e:
+        except NET_ERRORS as e:
             print(f"  ! Osmose level {level} ({LEVEL_NAME[level]}) gagal: {e}", file=sys.stderr)
             continue
         levels_ok.add(level)
@@ -463,7 +467,7 @@ def fetch_forum():
         q = urllib.parse.quote(f"{term} after:{day} order:latest")
         try:
             data = get_json(f"{FORUM}/search.json?q={q}")
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001 - satu istilah gagal tidak membatalkan pencarian lain
             print(f"  ! pencarian forum '{term}' gagal: {e}", file=sys.stderr)
             continue
         tmap = {t["id"]: t for t in data.get("topics", [])}
@@ -514,7 +518,7 @@ def fetch_notes(provinces):
                 try:
                     for f in get_json(url).get("features", []):
                         notes[f["properties"]["id"]] = f
-                except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError, TimeoutError, ConnectionError) as e:
+                except NET_ERRORS as e:
                     print(f"  ! notes bbox={tile[0]},{tile[1]},{tile[2]},{tile[3]}: {e}", file=sys.stderr)
                 time.sleep(1)
             y += 5
@@ -568,7 +572,7 @@ def fetch_tasking_manager():
     for host in TM_API_HOSTS:
         try:
             data = get_json(f"{host}/projects/?{q}", timeout=60, retries=1)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001 - host gagal tidak membatalkan host cadangan
             print(f"  ! Tasking Manager {host}: {e}", file=sys.stderr)
             continue
         rows = []
@@ -649,6 +653,16 @@ HASHTAG_RE = re.compile(r"#[\w][\w\-]*", re.UNICODE)
 WIB = timezone(timedelta(hours=7))
 
 
+def _opsional(nama, fn):
+    """Sumber eksternal opsional: kegagalan satu bagian tidak membatalkan build."""
+    try:
+        return fn()
+    except Exception as e:  # noqa: BLE001 - boundary khusus bagian opsional; traceback tetap dicatat
+        print(f"  ! {nama} gagal: {e}", file=sys.stderr)
+        traceback.print_exc()
+        return None
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description="24hoursosmstatsindonesia - pengolah data")
     parser.add_argument("--out", default=DEFAULT_OUT, help="Output file path (default: site/data.json)")
@@ -696,28 +710,16 @@ def main():
             tags.update(s["tags"])
 
     print("4. Osmose ...")
-    try:
-        osmose = fetch_osmose()
-    except Exception as e:  # noqa: BLE001
-        print(f"  ! Osmose gagal: {e}", file=sys.stderr)
-        osmose = None
+    osmose = _opsional("Osmose", fetch_osmose)
 
     print("5. Forum OSM ...")
-    try:
-        forum = fetch_forum()
-    except Exception as e:  # noqa: BLE001
-        print(f"  ! Forum gagal: {e}", file=sys.stderr)
-        forum = None
+    forum = _opsional("Forum OSM", fetch_forum)
 
     print("6. Catatan peta ...")
-    try:
-        notes = fetch_notes(provinces)
-    except Exception as e:  # noqa: BLE001
-        print(f"  ! Notes gagal: {e}", file=sys.stderr)
-        notes = None
+    notes = _opsional("Notes", lambda: fetch_notes(provinces))
 
     print("7. Tasking Manager ...")
-    tasking = fetch_tasking_manager()
+    tasking = _opsional("Tasking Manager", fetch_tasking_manager)
 
     # --- agregasi ---------------------------------------------------------
     cutoff = NOW - timedelta(days=NEW_MAPPER_DAYS)
