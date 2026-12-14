@@ -1,298 +1,1548 @@
 {
- "sample": true,
- "generated_at": "2026-12-10T12:00:00Z",
- "window": {
-  "start": "2026-12-09T12:00:00Z",
-  "end": "2026-12-10T12:00:00Z"
- },
- "summary": {
-  "changesets": 420,
-  "contributors": 180,
-  "changes": 52000
- },
- "top_contributors": [
-  {
-   "user": "contoh_mapper_1",
-   "changes": 5000,
-   "changesets": 20,
-   "new_mapper": false
-  },
-  {
-   "user": "contoh_mapper_2",
-   "changes": 4600,
-   "changesets": 19,
-   "new_mapper": false
-  },
-  {
-   "user": "contoh_mapper_3",
-   "changes": 4200,
-   "changesets": 18,
-   "new_mapper": false
-  },
-  {
-   "user": "contoh_mapper_4",
-   "changes": 3800,
-   "changesets": 17,
-   "new_mapper": true
-  },
-  {
-   "user": "contoh_mapper_5",
-   "changes": 3400,
-   "changesets": 16,
-   "new_mapper": false
-  },
-  {
-   "user": "contoh_mapper_6",
-   "changes": 3000,
-   "changesets": 15,
-   "new_mapper": false
-  },
-  {
-   "user": "contoh_mapper_7",
-   "changes": 2600,
-   "changesets": 14,
-   "new_mapper": false
-  },
-  {
-   "user": "contoh_mapper_8",
-   "changes": 2200,
-   "changesets": 13,
-   "new_mapper": true
-  },
-  {
-   "user": "contoh_mapper_9",
-   "changes": 1800,
-   "changesets": 12,
-   "new_mapper": false
-  },
-  {
-   "user": "contoh_mapper_10",
-   "changes": 1400,
-   "changesets": 11,
-   "new_mapper": false
-  }
- ],
- "top_tags": [
-  {
-   "tag": "building=yes",
-   "count": 9000
-  },
-  {
-   "tag": "highway=residential",
-   "count": 2100
-  },
-  {
-   "tag": "name",
-   "count": 1800
-  },
-  {
-   "tag": "source",
-   "count": 1500
-  },
-  {
-   "tag": "highway=footway",
-   "count": 700
-  },
-  {
-   "tag": "surface=asphalt",
-   "count": 600
-  },
-  {
-   "tag": "amenity=place_of_worship",
-   "count": 300
-  },
-  {
-   "tag": "landuse=residential",
-   "count": 250
-  },
-  {
-   "tag": "natural=tree",
-   "count": 200
-  },
-  {
-   "tag": "waterway=stream",
-   "count": 150
-  }
- ],
- "osmose": {
-  "compared_with": null,
-  "total_open": 120000,
-  "top_new": [],
-  "top_open": [
-   {
-    "title": "Contoh: Highway crossing building",
-    "level": "major",
-    "count": 9000,
-    "change_24h": null
-   },
-   {
-    "title": "Contoh: Almost junction",
-    "level": "major",
-    "count": 7000,
-    "change_24h": null
-   },
-   {
-    "title": "Contoh: Overlapping buildings",
-    "level": "major",
-    "count": 5000,
-    "change_24h": null
-   },
-   {
-    "title": "Contoh: Typo in tag",
-    "level": "major",
-    "count": 900,
-    "change_24h": null
-   }
-  ]
- },
- "actions": {
-  "create": {
-   "total": 30000,
-   "node": 24000,
-   "way": 5800,
-   "relation": 200
-  },
-  "modify": {
-   "total": 15000,
-   "node": 9000,
-   "way": 5800,
-   "relation": 200
-  },
-  "delete": {
-   "total": 7000,
-   "node": 6500,
-   "way": 480,
-   "relation": 20
-  }
- },
- "top_provinces": [
-  {
-   "province": "Jawa Barat",
-   "changes": 12000,
-   "changesets": 80,
-   "users": 40
-  },
-  {
-   "province": "DKI Jakarta",
-   "changes": 10900,
-   "changesets": 74,
-   "users": 37
-  },
-  {
-   "province": "Jawa Timur",
-   "changes": 9800,
-   "changesets": 68,
-   "users": 34
-  },
-  {
-   "province": "Jawa Tengah",
-   "changes": 8700,
-   "changesets": 62,
-   "users": 31
-  },
-  {
-   "province": "Sulawesi Selatan",
-   "changes": 7600,
-   "changesets": 56,
-   "users": 28
-  },
-  {
-   "province": "Bali",
-   "changes": 6500,
-   "changesets": 50,
-   "users": 25
-  },
-  {
-   "province": "Sumatera Utara",
-   "changes": 5400,
-   "changesets": 44,
-   "users": 22
-  },
-  {
-   "province": "Banten",
-   "changes": 4300,
-   "changesets": 38,
-   "users": 19
-  },
-  {
-   "province": "DI Yogyakarta",
-   "changes": 3200,
-   "changesets": 32,
-   "users": 16
-  },
-  {
-   "province": "Aceh",
-   "changes": 2100,
-   "changesets": 26,
-   "users": 13
-  }
- ],
- "new_mappers": {
-  "definition_days": 30,
-  "count": 12,
-  "list": [
-   {
-    "name": "contoh_baru_1",
-    "account_created": "2026-12-01T00:00:00Z",
-    "changesets_total": 3
-   },
-   {
-    "name": "contoh_baru_2",
-    "account_created": "2026-12-02T00:00:00Z",
-    "changesets_total": 3
-   },
-   {
-    "name": "contoh_baru_3",
-    "account_created": "2026-12-03T00:00:00Z",
-    "changesets_total": 3
-   },
-   {
-    "name": "contoh_baru_4",
-    "account_created": "2026-12-04T00:00:00Z",
-    "changesets_total": 3
-   }
-  ]
- },
- "discussions": {
-  "changesets_with_comments": 5,
-  "total_comments": 9,
-  "list": [
-   {
-    "id": 100000000,
-    "user": "contoh_mapper_1",
-    "province": "Jawa Barat",
-    "comments": 3,
-    "comment": "Contoh komentar changeset"
-   },
-   {
-    "id": 100000001,
-    "user": "contoh_mapper_2",
-    "province": "DKI Jakarta",
-    "comments": 2,
-    "comment": "Contoh komentar changeset"
-   },
-   {
-    "id": 100000002,
-    "user": "contoh_mapper_3",
-    "province": "Jawa Timur",
-    "comments": 1,
-    "comment": "Contoh komentar changeset"
-   },
-   {
-    "id": 100000003,
-    "user": "contoh_mapper_4",
-    "province": "Jawa Tengah",
-    "comments": 1,
-    "comment": "Contoh komentar changeset"
-   },
-   {
-    "id": 100000004,
-    "user": "contoh_mapper_5",
-    "province": "Sulawesi Selatan",
-    "comments": 1,
-    "comment": "Contoh komentar changeset"
-   }
-  ]
- },
- "top_editors": []
+    "sample": true,
+    "generated_at": "2026-12-13T16:25:56Z",
+    "window": {
+        "start": "2026-12-12T16:25:56Z",
+        "end": "2026-12-13T16:25:56Z"
+    },
+    "summary": {
+        "changesets": 420,
+        "contributors": 180,
+        "changes": 52000
+    },
+    "trend": {
+        "previous": {
+            "time": "2026-12-12T16:25:56Z",
+            "contributors": 165,
+            "changesets": 450,
+            "changes": 48000,
+            "create": 28000,
+            "modify": 14000,
+            "delete": 6000,
+            "new_mappers": 15
+        },
+        "daily": [
+            {
+                "time": "2026-12-07T16:25:56Z",
+                "contributors": 160,
+                "changesets": 390,
+                "changes": 46000,
+                "create": 27000,
+                "modify": 14000,
+                "delete": 5000
+            },
+            {
+                "time": "2026-12-08T16:25:56Z",
+                "contributors": 172,
+                "changesets": 402,
+                "changes": 49000,
+                "create": 28500,
+                "modify": 14500,
+                "delete": 6000
+            },
+            {
+                "time": "2026-12-09T16:25:56Z",
+                "contributors": 158,
+                "changesets": 385,
+                "changes": 44500,
+                "create": 26000,
+                "modify": 13500,
+                "delete": 5000
+            },
+            {
+                "time": "2026-12-10T16:25:56Z",
+                "contributors": 178,
+                "changesets": 418,
+                "changes": 51500,
+                "create": 29800,
+                "modify": 15200,
+                "delete": 6500
+            },
+            {
+                "time": "2026-12-11T16:25:56Z",
+                "contributors": 166,
+                "changesets": 398,
+                "changes": 47200,
+                "create": 27400,
+                "modify": 13800,
+                "delete": 6000
+            },
+            {
+                "time": "2026-12-12T16:25:56Z",
+                "contributors": 165,
+                "changesets": 450,
+                "changes": 48000,
+                "create": 28000,
+                "modify": 14000,
+                "delete": 6000
+            },
+            {
+                "time": "2026-12-13T16:25:56Z",
+                "contributors": 180,
+                "changesets": 420,
+                "changes": 52000,
+                "create": 30000,
+                "modify": 15000,
+                "delete": 7000
+            }
+        ],
+        "first_record": "2026-12-07T16:25:56Z"
+    },
+    "top_contributors": [
+        {
+            "user": "user_1",
+            "changes": 5000,
+            "changesets": 20,
+            "uid": 310000101,
+            "new_mapper": false,
+            "changesets_total": 850
+        },
+        {
+            "user": "user_2",
+            "changes": 4600,
+            "changesets": 19,
+            "uid": 310000102,
+            "new_mapper": false,
+            "changesets_total": 720
+        },
+        {
+            "user": "user_3",
+            "changes": 4200,
+            "changesets": 18,
+            "uid": 310000103,
+            "new_mapper": false,
+            "changesets_total": 640
+        },
+        {
+            "user": "user_4",
+            "changes": 3800,
+            "changesets": 17,
+            "uid": 310000104,
+            "new_mapper": true,
+            "changesets_total": 21
+        },
+        {
+            "user": "user_5",
+            "changes": 3400,
+            "changesets": 16,
+            "uid": 310000105,
+            "new_mapper": false,
+            "changesets_total": 510
+        },
+        {
+            "user": "user_6",
+            "changes": 3000,
+            "changesets": 15,
+            "uid": 310000106,
+            "new_mapper": false,
+            "changesets_total": 430
+        },
+        {
+            "user": "user_7",
+            "changes": 2600,
+            "changesets": 14,
+            "uid": 310000107,
+            "new_mapper": false,
+            "changesets_total": 380
+        },
+        {
+            "user": "user_8",
+            "changes": 2200,
+            "changesets": 13,
+            "uid": 310000108,
+            "new_mapper": true,
+            "changesets_total": 16
+        },
+        {
+            "user": "user_9",
+            "changes": 1800,
+            "changesets": 12,
+            "uid": 310000109,
+            "new_mapper": false,
+            "changesets_total": 290
+        },
+        {
+            "user": "user_10",
+            "changes": 1400,
+            "changesets": 11,
+            "uid": 310000110,
+            "new_mapper": false,
+            "changesets_total": 210
+        }
+    ],
+    "top_tags": [
+        {
+            "tag": "building=yes",
+            "count": 9000
+        },
+        {
+            "tag": "highway=residential",
+            "count": 2100
+        },
+        {
+            "tag": "name",
+            "count": 1800
+        },
+        {
+            "tag": "source",
+            "count": 1500
+        },
+        {
+            "tag": "highway=footway",
+            "count": 700
+        },
+        {
+            "tag": "surface=asphalt",
+            "count": 600
+        },
+        {
+            "tag": "amenity=place_of_worship",
+            "count": 300
+        },
+        {
+            "tag": "landuse=residential",
+            "count": 250
+        },
+        {
+            "tag": "natural=tree",
+            "count": 200
+        },
+        {
+            "tag": "waterway=stream",
+            "count": 150
+        },
+        {
+            "tag": "highway=tertiary",
+            "count": 130
+        },
+        {
+            "tag": "access",
+            "count": 110
+        }
+    ],
+    "osmose": {
+        "compared_with": "2026-12-12T16:25:56Z",
+        "top_open": [
+            {
+                "item": "1170",
+                "class": "11701",
+                "title": "Highway intersecting building",
+                "menu": "Highway",
+                "level": "major",
+                "count": 9200,
+                "change_24h": 340
+            },
+            {
+                "item": "1173",
+                "class": "117301",
+                "title": "Almost junction",
+                "menu": "Highway",
+                "level": "major",
+                "count": 7100,
+                "change_24h": 210
+            },
+            {
+                "item": "5050",
+                "class": "50502",
+                "title": "Overlapping buildings",
+                "menu": "Building",
+                "level": "minor",
+                "count": 5400,
+                "change_24h": -120
+            },
+            {
+                "item": "5191",
+                "class": "519101",
+                "title": "Building inside building",
+                "menu": "Building",
+                "level": "minor",
+                "count": 4800,
+                "change_24h": 150
+            },
+            {
+                "item": "1174",
+                "class": "117401",
+                "title": "Crossing highway and building",
+                "menu": "Highway",
+                "level": "major",
+                "count": 3900,
+                "change_24h": 85
+            },
+            {
+                "item": "3030",
+                "class": "303001",
+                "title": "Typo in tag",
+                "menu": "Tag",
+                "level": "normal",
+                "count": 1250,
+                "change_24h": -40
+            },
+            {
+                "item": "7020",
+                "class": "702001",
+                "title": "Missing name",
+                "menu": "Tag",
+                "level": "normal",
+                "count": 980,
+                "change_24h": 62
+            },
+            {
+                "item": "4090",
+                "class": "409001",
+                "title": "Antialiasing of polygon",
+                "menu": "Geometry",
+                "level": "minor",
+                "count": 760,
+                "change_24h": -15
+            }
+        ],
+        "top_new": [
+            {
+                "item": "1170",
+                "class": "11701",
+                "title": "Highway intersecting building",
+                "menu": "Highway",
+                "level": "major",
+                "count": 9200,
+                "change_24h": 340
+            },
+            {
+                "item": "1173",
+                "class": "117301",
+                "title": "Almost junction",
+                "menu": "Highway",
+                "level": "major",
+                "count": 7100,
+                "change_24h": 210
+            },
+            {
+                "item": "5191",
+                "class": "519101",
+                "title": "Building inside building",
+                "menu": "Building",
+                "level": "minor",
+                "count": 4800,
+                "change_24h": 150
+            },
+            {
+                "item": "1174",
+                "class": "117401",
+                "title": "Crossing highway and building",
+                "menu": "Highway",
+                "level": "major",
+                "count": 3900,
+                "change_24h": 85
+            },
+            {
+                "item": "7020",
+                "class": "702001",
+                "title": "Missing name",
+                "menu": "Tag",
+                "level": "normal",
+                "count": 980,
+                "change_24h": 62
+            }
+        ],
+        "total_open": 124800
+    },
+    "actions": {
+        "create": {
+            "total": 30000,
+            "node": 24000,
+            "way": 5800,
+            "relation": 200
+        },
+        "modify": {
+            "total": 15000,
+            "node": 9000,
+            "way": 5800,
+            "relation": 200
+        },
+        "delete": {
+            "total": 7000,
+            "node": 6500,
+            "way": 480,
+            "relation": 20
+        }
+    },
+    "top_provinces": [
+        {
+            "province": "West Java",
+            "changes": 8200,
+            "changesets": 62,
+            "users": 32
+        },
+        {
+            "province": "Jakarta Special Capital Region",
+            "changes": 7450,
+            "changesets": 55,
+            "users": 28
+        },
+        {
+            "province": "East Java",
+            "changes": 6900,
+            "changesets": 50,
+            "users": 26
+        },
+        {
+            "province": "Central Java",
+            "changes": 6100,
+            "changesets": 46,
+            "users": 21
+        },
+        {
+            "province": "South Sulawesi",
+            "changes": 5400,
+            "changesets": 40,
+            "users": 18
+        },
+        {
+            "province": "Bali",
+            "changes": 4600,
+            "changesets": 35,
+            "users": 15
+        },
+        {
+            "province": "North Sumatra",
+            "changes": 3900,
+            "changesets": 29,
+            "users": 12
+        },
+        {
+            "province": "Banten",
+            "changes": 3300,
+            "changesets": 25,
+            "users": 10
+        },
+        {
+            "province": "Special Region of Yogyakarta",
+            "changes": 2400,
+            "changesets": 19,
+            "users": 8
+        },
+        {
+            "province": "Aceh",
+            "changes": 1550,
+            "changesets": 12,
+            "users": 6
+        }
+    ],
+    "new_mappers": {
+        "definition_days": 30,
+        "count": 12,
+        "list": [
+            {
+                "name": "user_19",
+                "account_created": "2026-12-13T10:25:56Z",
+                "changesets_total": 2,
+                "changes_24h": 45,
+                "province": "Bali"
+            },
+            {
+                "name": "user_18",
+                "account_created": "2026-12-11T16:25:56Z",
+                "changesets_total": 3,
+                "changes_24h": 120,
+                "province": "West Java"
+            },
+            {
+                "name": "user_4",
+                "account_created": "2026-12-09T16:25:56Z",
+                "changesets_total": 21,
+                "changes_24h": 3800,
+                "province": "Jakarta Special Capital Region"
+            },
+            {
+                "name": "user_17",
+                "account_created": "2026-12-07T16:25:56Z",
+                "changesets_total": 4,
+                "changes_24h": 210,
+                "province": "East Java"
+            },
+            {
+                "name": "user_16",
+                "account_created": "2026-12-04T16:25:56Z",
+                "changesets_total": 5,
+                "changes_24h": 340,
+                "province": "Central Java"
+            },
+            {
+                "name": "user_8",
+                "account_created": "2026-12-01T16:25:56Z",
+                "changesets_total": 16,
+                "changes_24h": 2200,
+                "province": "South Sulawesi"
+            },
+            {
+                "name": "user_15",
+                "account_created": "2026-11-28T16:25:56Z",
+                "changesets_total": 3,
+                "changes_24h": 95,
+                "province": "Aceh"
+            },
+            {
+                "name": "user_14",
+                "account_created": "2026-11-25T16:25:56Z",
+                "changesets_total": 6,
+                "changes_24h": 410,
+                "province": "North Sumatra"
+            },
+            {
+                "name": "user_13",
+                "account_created": "2026-11-22T16:25:56Z",
+                "changesets_total": 4,
+                "changes_24h": 180,
+                "province": "Banten"
+            },
+            {
+                "name": "user_12",
+                "account_created": "2026-11-19T16:25:56Z",
+                "changesets_total": 8,
+                "changes_24h": 520,
+                "province": "Special Region of Yogyakarta"
+            },
+            {
+                "name": "user_11",
+                "account_created": "2026-11-16T16:25:56Z",
+                "changesets_total": 5,
+                "changes_24h": 260,
+                "province": "West Java"
+            },
+            {
+                "name": "user_20",
+                "account_created": "2026-11-14T16:25:56Z",
+                "changesets_total": 9,
+                "changes_24h": 640,
+                "province": "Bali"
+            }
+        ]
+    },
+    "discussions": {
+        "changesets_with_comments": 12,
+        "total_comments": 22,
+        "list": [
+            {
+                "id": 100000000,
+                "user": "user_1",
+                "province": "Jakarta Special Capital Region",
+                "comments": 4,
+                "comment": "komentar_1"
+            },
+            {
+                "id": 100000001,
+                "user": "user_2",
+                "province": "West Java",
+                "comments": 3,
+                "comment": "komentar_2"
+            },
+            {
+                "id": 100000002,
+                "user": "user_3",
+                "province": "East Java",
+                "comments": 3,
+                "comment": "komentar_3"
+            },
+            {
+                "id": 100000003,
+                "user": "user_4",
+                "province": "Central Java",
+                "comments": 2,
+                "comment": "komentar_4"
+            },
+            {
+                "id": 100000004,
+                "user": "user_5",
+                "province": "South Sulawesi",
+                "comments": 2,
+                "comment": "komentar_5"
+            },
+            {
+                "id": 100000005,
+                "user": "user_6",
+                "province": "Bali",
+                "comments": 2,
+                "comment": "komentar_6"
+            },
+            {
+                "id": 100000006,
+                "user": "user_7",
+                "province": "North Sumatra",
+                "comments": 1,
+                "comment": "komentar_7"
+            },
+            {
+                "id": 100000007,
+                "user": "user_8",
+                "province": "Banten",
+                "comments": 1,
+                "comment": "komentar_8"
+            },
+            {
+                "id": 100000008,
+                "user": "user_9",
+                "province": "Special Region of Yogyakarta",
+                "comments": 1,
+                "comment": "komentar_9"
+            },
+            {
+                "id": 100000009,
+                "user": "user_10",
+                "province": "Aceh",
+                "comments": 1,
+                "comment": "komentar_10"
+            },
+            {
+                "id": 100000010,
+                "user": "user_1",
+                "province": "West Java",
+                "comments": 1,
+                "comment": "komentar_11"
+            },
+            {
+                "id": 100000011,
+                "user": "user_2",
+                "province": "East Java",
+                "comments": 1,
+                "comment": "komentar_12"
+            }
+        ]
+    },
+    "top_editors": [
+        {
+            "editor": "iD",
+            "changesets": 168
+        },
+        {
+            "editor": "JOSM",
+            "changesets": 92
+        },
+        {
+            "editor": "Vespucci",
+            "changesets": 38
+        },
+        {
+            "editor": "StreetComplete",
+            "changesets": 33
+        },
+        {
+            "editor": "OsmAnd",
+            "changesets": 21
+        },
+        {
+            "editor": "MAPS.ME",
+            "changesets": 13
+        },
+        {
+            "editor": "Level0",
+            "changesets": 9
+        },
+        {
+            "editor": "GoGoGo",
+            "changesets": 6
+        },
+        {
+            "editor": "OSM Edit Wizard",
+            "changesets": 4
+        }
+    ],
+    "hashtags": [
+        {
+            "tag": "#hashtag_1",
+            "changesets": 86
+        },
+        {
+            "tag": "#hashtag_2",
+            "changesets": 64
+        },
+        {
+            "tag": "#hashtag_3",
+            "changesets": 52
+        },
+        {
+            "tag": "#hashtag_4",
+            "changesets": 41
+        },
+        {
+            "tag": "#hashtag_5",
+            "changesets": 33
+        },
+        {
+            "tag": "#hashtag_6",
+            "changesets": 27
+        },
+        {
+            "tag": "#hashtag_7",
+            "changesets": 19
+        },
+        {
+            "tag": "#hashtag_8",
+            "changesets": 14
+        },
+        {
+            "tag": "#hashtag_9",
+            "changesets": 9
+        },
+        {
+            "tag": "#hashtag_10",
+            "changesets": 6
+        }
+    ],
+    "hours_wib": [
+        950,
+        750,
+        600,
+        500,
+        450,
+        520,
+        850,
+        1400,
+        1950,
+        2300,
+        2550,
+        2700,
+        2850,
+        2750,
+        2650,
+        2750,
+        2950,
+        3180,
+        3300,
+        5200,
+        3400,
+        3150,
+        2550,
+        1750
+    ],
+    "map_points": [
+        [
+            -6.2088,
+            106.8456,
+            920,
+            100000000,
+            "user_1"
+        ],
+        [
+            -6.9175,
+            107.6191,
+            860,
+            100000001,
+            "user_2"
+        ],
+        [
+            -7.2492,
+            112.7508,
+            810,
+            100000002,
+            "user_3"
+        ],
+        [
+            -6.9667,
+            110.4167,
+            760,
+            100000003,
+            "user_4"
+        ],
+        [
+            -5.1477,
+            119.4327,
+            720,
+            100000004,
+            "user_5"
+        ],
+        [
+            -8.6705,
+            115.2126,
+            680,
+            100000005,
+            "user_6"
+        ],
+        [
+            3.5952,
+            98.6722,
+            640,
+            100000006,
+            "user_7"
+        ],
+        [
+            -6.1783,
+            106.6318,
+            605,
+            100000007,
+            "user_8"
+        ],
+        [
+            -7.7956,
+            110.3695,
+            570,
+            100000008,
+            "user_9"
+        ],
+        [
+            5.548,
+            95.323,
+            540,
+            100000009,
+            "user_10"
+        ],
+        [
+            -6.5971,
+            106.806,
+            510,
+            100000010,
+            "user_1"
+        ],
+        [
+            -7.9666,
+            112.6323,
+            485,
+            100000011,
+            "user_2"
+        ],
+        [
+            -7.5667,
+            110.8167,
+            460,
+            100000012,
+            "user_3"
+        ],
+        [
+            -6.8865,
+            107.5771,
+            435,
+            100000013,
+            "user_4"
+        ],
+        [
+            -7.3022,
+            112.8118,
+            415,
+            100000014,
+            "user_5"
+        ],
+        [
+            -6.8827,
+            110.4397,
+            395,
+            100000015,
+            "user_6"
+        ],
+        [
+            -5.1747,
+            119.3647,
+            375,
+            100000016,
+            "user_7"
+        ],
+        [
+            -8.6235,
+            115.2676,
+            355,
+            100000017,
+            "user_8"
+        ],
+        [
+            3.5952,
+            98.6722,
+            335,
+            100000018,
+            "user_9"
+        ],
+        [
+            -6.1473,
+            106.5898,
+            315,
+            100000019,
+            "user_10"
+        ],
+        [
+            -7.8486,
+            110.4305,
+            298,
+            100000020,
+            "user_1"
+        ],
+        [
+            5.632,
+            95.346,
+            280,
+            100000021,
+            "user_2"
+        ],
+        [
+            -6.6241,
+            106.738,
+            263,
+            100000022,
+            "user_3"
+        ],
+        [
+            -7.9196,
+            112.6873,
+            246,
+            100000023,
+            "user_4"
+        ],
+        [
+            -6.2088,
+            106.8456,
+            230,
+            100000024,
+            "user_5"
+        ],
+        [
+            -6.8865,
+            107.5771,
+            215,
+            100000025,
+            "user_6"
+        ],
+        [
+            -7.3022,
+            112.8118,
+            200,
+            100000026,
+            "user_7"
+        ],
+        [
+            -6.8827,
+            110.4397,
+            186,
+            100000027,
+            "user_8"
+        ],
+        [
+            -5.1747,
+            119.3647,
+            173,
+            100000028,
+            "user_9"
+        ],
+        [
+            -8.6235,
+            115.2676,
+            160,
+            100000029,
+            "user_10"
+        ],
+        [
+            3.5952,
+            98.6722,
+            148,
+            100000030,
+            "user_1"
+        ],
+        [
+            -6.1473,
+            106.5898,
+            137,
+            100000031,
+            "user_2"
+        ],
+        [
+            -7.8486,
+            110.4305,
+            126,
+            100000032,
+            "user_3"
+        ],
+        [
+            5.632,
+            95.346,
+            115,
+            100000033,
+            "user_4"
+        ],
+        [
+            -6.6241,
+            106.738,
+            105,
+            100000034,
+            "user_5"
+        ],
+        [
+            -7.9196,
+            112.6873,
+            96,
+            100000035,
+            "user_6"
+        ],
+        [
+            -6.2088,
+            106.8456,
+            87,
+            100000036,
+            "user_7"
+        ],
+        [
+            -6.8865,
+            107.5771,
+            78,
+            100000037,
+            "user_8"
+        ],
+        [
+            -7.3022,
+            112.8118,
+            70,
+            100000038,
+            "user_9"
+        ],
+        [
+            -6.8827,
+            110.4397,
+            62,
+            100000039,
+            "user_10"
+        ]
+    ],
+    "review": {
+        "flagged": [
+            {
+                "id": 100000012,
+                "user": "user_3",
+                "province": "Central Java",
+                "changes": 2400,
+                "reasons": [
+                    "menghapus 620 objek"
+                ],
+                "comment": "komentar_13"
+            },
+            {
+                "id": 100000013,
+                "user": "user_4",
+                "province": "West Java",
+                "changes": 2100,
+                "reasons": [
+                    "sebagian besar penghapusan (540 objek)"
+                ],
+                "comment": "komentar_14"
+            },
+            {
+                "id": 100000014,
+                "user": "user_5",
+                "province": "East Java",
+                "changes": 1850,
+                "reasons": [
+                    "akun baru dengan 1850 perubahan"
+                ],
+                "comment": "komentar_15"
+            },
+            {
+                "id": 100000015,
+                "user": "user_6",
+                "province": "Central Java",
+                "changes": 1600,
+                "reasons": [
+                    "menghapus 510 objek"
+                ],
+                "comment": "komentar_16"
+            },
+            {
+                "id": 100000016,
+                "user": "user_7",
+                "province": "South Sulawesi",
+                "changes": 1450,
+                "reasons": [
+                    "sebagian besar penghapusan (430 objek)",
+                    "akun baru dengan 1450 perubahan"
+                ],
+                "comment": "komentar_17"
+            },
+            {
+                "id": 100000017,
+                "user": "user_8",
+                "province": "Bali",
+                "changes": 1300,
+                "reasons": [
+                    "menghapus 480 objek"
+                ],
+                "comment": "komentar_18"
+            },
+            {
+                "id": 100000018,
+                "user": "user_9",
+                "province": "North Sumatra",
+                "changes": 1150,
+                "reasons": [
+                    "sebagian besar penghapusan (390 objek)"
+                ],
+                "comment": "komentar_19"
+            },
+            {
+                "id": 100000019,
+                "user": "user_10",
+                "province": "Banten",
+                "changes": 1020,
+                "reasons": [
+                    "akun baru dengan 1020 perubahan",
+                    "menghapus 500 objek"
+                ],
+                "comment": "komentar_20"
+            },
+            {
+                "id": 100000020,
+                "user": "user_1",
+                "province": "Special Region of Yogyakarta",
+                "changes": 900,
+                "reasons": [
+                    "menghapus 520 objek"
+                ],
+                "comment": "komentar_21"
+            },
+            {
+                "id": 100000021,
+                "user": "user_2",
+                "province": "Aceh",
+                "changes": 780,
+                "reasons": [
+                    "sebagian besar penghapusan (260 objek)"
+                ],
+                "comment": "komentar_22"
+            },
+            {
+                "id": 100000022,
+                "user": "user_3",
+                "province": "West Java",
+                "changes": 650,
+                "reasons": [
+                    "menghapus 505 objek"
+                ],
+                "comment": "komentar_23"
+            },
+            {
+                "id": 100000023,
+                "user": "user_4",
+                "province": "East Java",
+                "changes": 540,
+                "reasons": [
+                    "akun baru dengan 540 perubahan"
+                ],
+                "comment": "komentar_24"
+            }
+        ],
+        "flagged_count": 12,
+        "no_comment": 128
+    },
+    "notes": {
+        "opened": 11,
+        "closed": 4,
+        "opened_list": [
+            {
+                "id": 4200011,
+                "url": "https://www.openstreetmap.org/note/4200011",
+                "province": "West Java",
+                "lat": -6.9175,
+                "lon": 107.6191,
+                "text": "catatan_1",
+                "by": "user_2",
+                "time": "2026-12-13T16:00:56Z"
+            },
+            {
+                "id": 4200012,
+                "url": "https://www.openstreetmap.org/note/4200012",
+                "province": "Jakarta Special Capital Region",
+                "lat": -6.2088,
+                "lon": 106.8456,
+                "text": "catatan_2",
+                "by": "user_5",
+                "time": "2026-12-13T14:45:56Z"
+            },
+            {
+                "id": 4200013,
+                "url": "https://www.openstreetmap.org/note/4200013",
+                "province": "East Java",
+                "lat": -7.2492,
+                "lon": 112.7508,
+                "text": "catatan_3",
+                "by": "anonim",
+                "time": "2026-12-13T13:10:56Z"
+            },
+            {
+                "id": 4200014,
+                "url": "https://www.openstreetmap.org/note/4200014",
+                "province": "Central Java",
+                "lat": -6.9667,
+                "lon": 110.4167,
+                "text": "catatan_4",
+                "by": "user_3",
+                "time": "2026-12-13T10:55:56Z"
+            },
+            {
+                "id": 4200015,
+                "url": "https://www.openstreetmap.org/note/4200015",
+                "province": "South Sulawesi",
+                "lat": -5.1477,
+                "lon": 119.4327,
+                "text": "catatan_5",
+                "by": "user_7",
+                "time": "2026-12-13T09:05:56Z"
+            },
+            {
+                "id": 4200016,
+                "url": "https://www.openstreetmap.org/note/4200016",
+                "province": "Bali",
+                "lat": -8.6705,
+                "lon": 115.2126,
+                "text": "catatan_6",
+                "by": "anonim",
+                "time": "2026-12-13T07:20:56Z"
+            },
+            {
+                "id": 4200017,
+                "url": "https://www.openstreetmap.org/note/4200017",
+                "province": "North Sumatra",
+                "lat": 3.5952,
+                "lon": 98.6722,
+                "text": "catatan_7",
+                "by": "user_9",
+                "time": "2026-12-13T04:40:56Z"
+            },
+            {
+                "id": 4200018,
+                "url": "https://www.openstreetmap.org/note/4200018",
+                "province": "Banten",
+                "lat": -6.1783,
+                "lon": 106.6318,
+                "text": "catatan_8",
+                "by": "user_1",
+                "time": "2026-12-13T02:15:56Z"
+            },
+            {
+                "id": 4200019,
+                "url": "https://www.openstreetmap.org/note/4200019",
+                "province": "Special Region of Yogyakarta",
+                "lat": -7.7956,
+                "lon": 110.3695,
+                "text": "catatan_9",
+                "by": "anonim",
+                "time": "2026-12-12T23:50:56Z"
+            },
+            {
+                "id": 4200020,
+                "url": "https://www.openstreetmap.org/note/4200020",
+                "province": "Aceh",
+                "lat": 5.548,
+                "lon": 95.323,
+                "text": "catatan_10",
+                "by": "user_10",
+                "time": "2026-12-12T20:35:56Z"
+            },
+            {
+                "id": 4200021,
+                "url": "https://www.openstreetmap.org/note/4200021",
+                "province": "West Java",
+                "lat": -6.5971,
+                "lon": 106.806,
+                "text": "catatan_11",
+                "by": "user_6",
+                "time": "2026-12-12T18:10:56Z"
+            }
+        ],
+        "closed_list": [
+            {
+                "id": 4200001,
+                "url": "https://www.openstreetmap.org/note/4200001",
+                "province": "Jakarta Special Capital Region",
+                "lat": -6.2088,
+                "lon": 106.8456,
+                "text": "catatan_12",
+                "by": "user_4",
+                "time": "2026-12-13T14:15:56Z",
+                "closed_by": "user_1"
+            },
+            {
+                "id": 4200002,
+                "url": "https://www.openstreetmap.org/note/4200002",
+                "province": "East Java",
+                "lat": -7.9666,
+                "lon": 112.6323,
+                "text": "catatan_13",
+                "by": "anonim",
+                "time": "2026-12-13T07:45:56Z",
+                "closed_by": "user_3"
+            },
+            {
+                "id": 4200003,
+                "url": "https://www.openstreetmap.org/note/4200003",
+                "province": "Bali",
+                "lat": -8.6705,
+                "lon": 115.2126,
+                "text": "catatan_14",
+                "by": "user_8",
+                "time": "2026-12-13T01:00:56Z",
+                "closed_by": "user_6"
+            },
+            {
+                "id": 4200004,
+                "url": "https://www.openstreetmap.org/note/4200004",
+                "province": "South Sulawesi",
+                "lat": -5.1477,
+                "lon": 119.4327,
+                "text": "catatan_15",
+                "by": "user_2",
+                "time": "2026-12-12T19:30:56Z",
+                "closed_by": "anonim"
+            }
+        ]
+    },
+    "tasking_manager": {
+        "active_24h": 5,
+        "projects": [
+            {
+                "id": 18011,
+                "name": "proyek_1",
+                "url": "https://tasks.hotosm.org/projects/18011",
+                "organisation": "organisasi_1",
+                "mapped": 72,
+                "validated": 35,
+                "last_updated": "2026-12-13T15:05:56Z",
+                "active_24h": true
+            },
+            {
+                "id": 18012,
+                "name": "proyek_2",
+                "url": "https://tasks.hotosm.org/projects/18012",
+                "organisation": "organisasi_2",
+                "mapped": 45,
+                "validated": 12,
+                "last_updated": "2026-12-13T11:40:56Z",
+                "active_24h": true
+            },
+            {
+                "id": 18013,
+                "name": "proyek_3",
+                "url": "https://tasks.hotosm.org/projects/18013",
+                "organisation": "organisasi_3",
+                "mapped": 88,
+                "validated": 61,
+                "last_updated": "2026-12-13T07:15:56Z",
+                "active_24h": true
+            },
+            {
+                "id": 18014,
+                "name": "proyek_4",
+                "url": "https://tasks.hotosm.org/projects/18014",
+                "organisation": "organisasi_4",
+                "mapped": 30,
+                "validated": 8,
+                "last_updated": "2026-12-13T00:55:56Z",
+                "active_24h": true
+            },
+            {
+                "id": 18015,
+                "name": "proyek_5",
+                "url": "https://tasks.hotosm.org/projects/18015",
+                "organisation": "organisasi_5",
+                "mapped": 54,
+                "validated": 22,
+                "last_updated": "2026-12-12T19:20:56Z",
+                "active_24h": true
+            },
+            {
+                "id": 18016,
+                "name": "proyek_6",
+                "url": "https://tasks.hotosm.org/projects/18016",
+                "organisation": "organisasi_6",
+                "mapped": 63,
+                "validated": 40,
+                "last_updated": "2026-12-12T18:25:56Z",
+                "active_24h": false
+            },
+            {
+                "id": 18017,
+                "name": "proyek_7",
+                "url": "https://tasks.hotosm.org/projects/18017",
+                "organisation": "organisasi_7",
+                "mapped": 18,
+                "validated": 4,
+                "last_updated": "2026-12-12T17:25:56Z",
+                "active_24h": false
+            },
+            {
+                "id": 18018,
+                "name": "proyek_8",
+                "url": "https://tasks.hotosm.org/projects/18018",
+                "organisation": "organisasi_8",
+                "mapped": 81,
+                "validated": 57,
+                "last_updated": "2026-12-12T16:55:56Z",
+                "active_24h": false
+            }
+        ]
+    },
+    "organised_editing": [
+        {
+            "team": "tim_1",
+            "changes": 3900,
+            "changesets": 32,
+            "users": 14,
+            "share": 7.5
+        },
+        {
+            "team": "tim_2",
+            "changes": 2600,
+            "changesets": 21,
+            "users": 11,
+            "share": 5.0
+        },
+        {
+            "team": "tim_3",
+            "changes": 1300,
+            "changesets": 9,
+            "users": 6,
+            "share": 2.5
+        }
+    ],
+    "organised_configured": true,
+    "forum": {
+        "category_url": "https://community.openstreetmap.org/c/communities/id/58",
+        "active_topics": 12,
+        "new_topics": 7,
+        "topics": [
+            {
+                "id": 51001,
+                "title": "artikel_1",
+                "url": "https://community.openstreetmap.org/t/contoh/51001",
+                "created_at": "2026-12-13T14:25:56Z",
+                "last_posted_at": "2026-12-13T16:05:56Z",
+                "posts_count": 14,
+                "views": 320,
+                "last_poster": "user_1",
+                "source": "kategori Indonesia",
+                "new": true
+            },
+            {
+                "id": 51002,
+                "title": "artikel_2",
+                "url": "https://community.openstreetmap.org/t/contoh/51002",
+                "created_at": "2026-12-13T10:25:56Z",
+                "last_posted_at": "2026-12-13T15:30:56Z",
+                "posts_count": 9,
+                "views": 180,
+                "last_poster": "user_5",
+                "source": "kategori Indonesia",
+                "new": true
+            },
+            {
+                "id": 51003,
+                "title": "artikel_3",
+                "url": "https://community.openstreetmap.org/t/contoh/51003",
+                "created_at": "2026-12-05T16:25:56Z",
+                "last_posted_at": "2026-12-13T14:55:56Z",
+                "posts_count": 42,
+                "views": 1540,
+                "last_poster": "user_3",
+                "source": "kategori Indonesia",
+                "new": false
+            },
+            {
+                "id": 51004,
+                "title": "artikel_4",
+                "url": "https://community.openstreetmap.org/t/contoh/51004",
+                "created_at": "2026-12-13T06:25:56Z",
+                "last_posted_at": "2026-12-13T14:10:56Z",
+                "posts_count": 18,
+                "views": 460,
+                "last_poster": "user_7",
+                "source": "pencarian",
+                "new": true
+            },
+            {
+                "id": 51005,
+                "title": "artikel_5",
+                "url": "https://community.openstreetmap.org/t/contoh/51005",
+                "created_at": "2026-12-13T02:25:56Z",
+                "last_posted_at": "2026-12-13T12:45:56Z",
+                "posts_count": 11,
+                "views": 290,
+                "last_poster": "user_2",
+                "source": "kategori Indonesia",
+                "new": true
+            },
+            {
+                "id": 51006,
+                "title": "artikel_6",
+                "url": "https://community.openstreetmap.org/t/contoh/51006",
+                "created_at": "2026-11-28T16:25:56Z",
+                "last_posted_at": "2026-12-13T11:05:56Z",
+                "posts_count": 67,
+                "views": 2310,
+                "last_poster": "user_9",
+                "source": "kategori Indonesia",
+                "new": false
+            },
+            {
+                "id": 51007,
+                "title": "artikel_7",
+                "url": "https://community.openstreetmap.org/t/contoh/51007",
+                "created_at": "2026-12-12T22:25:56Z",
+                "last_posted_at": "2026-12-13T09:15:56Z",
+                "posts_count": 7,
+                "views": 145,
+                "last_poster": "user_4",
+                "source": "kategori Indonesia",
+                "new": true
+            },
+            {
+                "id": 51008,
+                "title": "artikel_8",
+                "url": "https://community.openstreetmap.org/t/contoh/51008",
+                "created_at": "2026-12-10T16:25:56Z",
+                "last_posted_at": "2026-12-13T06:40:56Z",
+                "posts_count": 25,
+                "views": 890,
+                "last_poster": "user_6",
+                "source": "pencarian",
+                "new": false
+            },
+            {
+                "id": 51009,
+                "title": "artikel_9",
+                "url": "https://community.openstreetmap.org/t/contoh/51009",
+                "created_at": "2026-12-12T20:25:56Z",
+                "last_posted_at": "2026-12-13T03:55:56Z",
+                "posts_count": 5,
+                "views": 98,
+                "last_poster": "user_8",
+                "source": "kategori Indonesia",
+                "new": true
+            },
+            {
+                "id": 51010,
+                "title": "artikel_10",
+                "url": "https://community.openstreetmap.org/t/contoh/51010",
+                "created_at": "2026-11-23T16:25:56Z",
+                "last_posted_at": "2026-12-13T00:35:56Z",
+                "posts_count": 31,
+                "views": 1205,
+                "last_poster": "user_10",
+                "source": "kategori Indonesia",
+                "new": false
+            },
+            {
+                "id": 51011,
+                "title": "artikel_11",
+                "url": "https://community.openstreetmap.org/t/contoh/51011",
+                "created_at": "2026-12-12T18:25:56Z",
+                "last_posted_at": "2026-12-12T22:00:56Z",
+                "posts_count": 8,
+                "views": 210,
+                "last_poster": "user_3",
+                "source": "kategori Indonesia",
+                "new": true
+            },
+            {
+                "id": 51012,
+                "title": "artikel_12",
+                "url": "https://community.openstreetmap.org/t/contoh/51012",
+                "created_at": "2026-12-01T16:25:56Z",
+                "last_posted_at": "2026-12-12T17:20:56Z",
+                "posts_count": 19,
+                "views": 675,
+                "last_poster": "user_1",
+                "source": "kategori Indonesia",
+                "new": false
+            }
+        ]
+    }
 }
