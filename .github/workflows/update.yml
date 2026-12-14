@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v6
         with:
@@ -93,7 +93,7 @@ jobs:
       TELEGRAM_HOUR_UTC: "0"   # 0 UTC = sekitar 07.23 WIB
       FORCE_TELEGRAM: ${{ inputs.kirim_telegram && '1' || '0' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         if: env.TELEGRAM_BOT_TOKEN != ''
       - uses: actions/download-artifact@v7
         if: env.TELEGRAM_BOT_TOKEN != ''
