@@ -189,6 +189,31 @@ function kpi(value, label, deltaHTML = "") {
   return `<div class="kpi"><b>${value}</b><small>${label}</small>${deltaHTML}</div>`;
 }
 
+function objectsHTML(actions) {
+  const types = [
+    ["Node", "node"],
+    ["Way", "way"],
+    ["Relation", "relation"],
+  ].map(([label, key]) => ({
+    label,
+    create: actions?.create?.[key] ?? 0,
+    modify: actions?.modify?.[key] ?? 0,
+    delete: actions?.delete?.[key] ?? 0,
+  }));
+  if (!types.some((r) => r.create + r.modify + r.delete > 0)) return empty("Belum ada data");
+  const pct = (v, t) => `${((v / t) * 100).toFixed(1).replace(".", ",")}%`;
+  const legend = `<div class="daily-legend obj-legend"><span><i class="sw act-create"></i>Dibuat</span><span><i class="sw act-change"></i>Diubah</span><span><i class="sw act-delete"></i>Dihapus</span></div>`;
+  const body = types
+    .map((r) => {
+      const total = r.create + r.modify + r.delete;
+      if (!total)
+        return `<div class="obj-row"><p class="obj-action">${r.label} · 0 objek</p><div class="obj-bar" aria-hidden="true"></div><p class="obj-meta">dibuat – · diubah – · dihapus –</p></div>`;
+      return `<div class="obj-row"><p class="obj-action">${r.label} · ${fmt(total)} objek</p><div class="obj-bar" aria-hidden="true"><i class="act-create" style="width:${((r.create / total) * 100).toFixed(1)}%"></i><i class="act-change" style="width:${((r.modify / total) * 100).toFixed(1)}%"></i><i class="act-delete" style="width:${((r.delete / total) * 100).toFixed(1)}%"></i></div><p class="obj-meta">dibuat ${pct(r.create, total)} · diubah ${pct(r.modify, total)} · dihapus ${pct(r.delete, total)}</p></div>`;
+    })
+    .join("");
+  return legend + body;
+}
+
 function bigStat(value) {
   return `<div class="big">${value}</div>`;
 }

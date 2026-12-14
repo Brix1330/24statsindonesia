@@ -851,6 +851,57 @@ button,
   color: var(--color-text-muted);
 }
 
+.obj-legend {
+  justify-content: center;
+  margin-top: var(--space-5);
+}
+
+.obj-row {
+  margin-top: var(--space-3);
+}
+
+.obj-row + .obj-row {
+  margin-top: var(--space-5);
+}
+
+.obj-action {
+  margin: 0;
+  font-size: var(--text-data);
+  font-weight: var(--weight-medium);
+}
+
+.obj-bar {
+  display: flex;
+  height: 16px;
+  background: var(--ink-100);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  margin-top: var(--space-1);
+}
+
+.obj-bar i {
+  display: block;
+  height: 100%;
+}
+
+.act-create {
+  background: var(--color-success);
+}
+
+.act-change {
+  background: var(--color-warning);
+}
+
+.act-delete {
+  background: var(--color-error);
+}
+
+.obj-meta {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
 .daily-legend span {
   display: inline-flex;
   align-items: center;
