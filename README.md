@@ -112,7 +112,7 @@ cache/                         # ringkasan diff, batas provinsi, snapshot Osmose
 - **Forum** = topik kategori Communities > Indonesia yang aktif dalam 24 jam, ditambah topik yang menyebut "indonesia" di kategori lain.
 - **Notes** = catatan dengan `date_created` (dibuka) atau `closed_at` (diselesaikan) dalam 24 jam terakhir.
 - **Tasking Manager** = proyek *Published* untuk Indonesia, diurutkan dari yang terakhir diperbarui. Alamat API-nya bisa berubah (ada dua host cadangan); kalau tidak tersambung, kotaknya menampilkan pesan dan bagian lain tetap jalan.
-- **Tren 7 hari** baru terisi setelah situs berjalan beberapa hari, karena riwayat mulai dicatat sejak fitur ini dipasang dan entri diambil dari titik terdekat (toleransi ±4 jam).
+- **Tren 7 hari** baru terisi setelah situs berjalan beberapa hari, karena riwayat mulai dicatat sejak fitur ini dipasang dan entri diambil dari titik terdekat (toleransi ±4 jam). Hari yang terlewat selama jendela 7 hari terakhir tetap ditampilkan sebagai slot kosong, bukan menghilangkan kolom dari grafik.
 - Jadwal GitHub Actions bisa terlambat beberapa menit saat server GitHub sibuk. Workflow terjadwal juga berhenti otomatis kalau repo tidak ada aktivitas selama 60 hari.
 
 ## Atribusi & lisensi data

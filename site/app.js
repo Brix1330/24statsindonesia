@@ -483,30 +483,74 @@ fetch(primary + "?" + Date.now())
     const hrs = d.hours_wib;
     const hmax = Math.max(...hrs, 1);
     const busiest = hrs.indexOf(Math.max(...hrs));
+    const hoursLabel = `Grafik bar perubahan per jam (WIB). Puncak pukul ${fmtHour(busiest)} dengan ${fmt(hrs[busiest] ?? 0)} perubahan. Total ${fmt(hrs.reduce((a, v) => a + v, 0))} perubahan dalam 24 jam.`;
     $("hours").innerHTML = hrs.length
       ? `
-    <div class="hours">${hrs.map((v, i) => `<i class="${i === busiest ? "peak" : ""}" title="${fmtHour(i)}: ${fmt(v)} perubahan" style="height:${((v / hmax) * 100).toFixed(1)}%"></i>`).join("")}</div>
+    <div class="hours" role="img" aria-label="${hoursLabel}">${hrs.map((v, i) => `<i class="${i === busiest ? "peak" : ""}" title="${fmtHour(i)}: ${fmt(v)} perubahan" style="height:${((v / hmax) * 100).toFixed(1)}%"></i>`).join("")}</div>
     <div class="hours-lbl">${hrs.map((_, i) => `<span>${i % 3 === 0 ? i : ""}</span>`).join("")}</div>
     <p class="sub hours-note">Paling sibuk sekitar pukul ${fmtHour(busiest)}</p>`
       : empty("Belum ada data");
 
     const t = d.trend;
+    const dayKey = (s) => {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(new Date(s));
+      const get = (type) => parts.find((p) => p.type === type).value;
+      return `${get("year")}-${get("month")}-${get("day")}`;
+    };
+    const realSorted = [...t.daily]
+      .sort((a, b) => a.time.localeCompare(b.time))
+      .filter((x) => x.changes != null);
+    const slots = [];
+    if (realSorted.length) {
+      const byDay = new Map(realSorted.map((x) => [dayKey(x.time), x]));
+      const anchorTime = new Date(realSorted.at(-1).time);
+      for (let i = 6; i >= 0; i--) {
+        const slotDate = new Date(anchorTime.getTime() - i * 86400000);
+        slots.push(
+          byDay.get(dayKey(slotDate.toISOString())) ?? {
+            time: slotDate.toISOString().replace(/\.\d+Z$/, "Z"),
+            contributors: null,
+            changesets: null,
+            changes: null,
+            create: null,
+            modify: null,
+            delete: null,
+          },
+        );
+      }
+    }
+    const realDays = slots.filter((x) => x.changes != null);
 
-    if (t.daily.length > 1) {
+    if (realDays.length) {
       const segOf = (x) => [
         { cls: "seg-new", v: x.create ?? 0 },
         { cls: "seg-mod", v: x.modify ?? 0 },
         { cls: "seg-del", v: x.delete ?? 0 },
       ];
       const dmax = Math.max(
-        ...t.daily.map((x) => segOf(x).reduce((a, s) => a + s.v, 0)),
+        ...slots.map((x) => segOf(x).reduce((a, s) => a + s.v, 0)),
         1,
       );
+      const peakDay = realDays.reduce(
+        (a, x) => (x.changes > a.changes ? x : a),
+        realDays[0],
+      );
+      const missingCount = slots.length - realDays.length;
+      const missingNote = missingCount ? ` ${missingCount} hari tidak ada data.` : "";
+      const trendLabel = `Grafik bar tumpuk perubahan harian, ${fmtDayMonth(slots[0].time)} sampai ${fmtDayMonth(slots.at(-1).time)}. Tertinggi ${fmtDayMonth(peakDay.time)}: ${fmt(peakDay.changes)} perubahan dari ${fmt(peakDay.contributors)} kontributor.${missingNote}`;
       $("trend").innerHTML =
-        `<div class="daily">${t.daily
+        `<div class="daily-legend top"><span><i class="sw seg-new"></i>Dibuat</span><span><i class="sw seg-mod"></i>Diubah</span><span><i class="sw seg-del"></i>Dihapus</span></div>` +
+        `        <div class="daily" role="img" aria-label="${trendLabel}">${slots
           .map((x) => {
             const date = fmtDayMonth(x.time);
-            const title = `${fmtDateTime(x.time)}: ${fmt(x.changes)} perubahan · ${fmt(x.create)} dibuat · ${fmt(x.modify)} diubah · ${fmt(x.delete)} dihapus · ${fmt(x.contributors)} kontributor`;
+            const title = x.changes == null
+              ? `${fmtDateTime(x.time)}: tidak ada data`
+              : `${fmtDateTime(x.time)}: ${fmt(x.changes)} perubahan · ${fmt(x.create)} dibuat · ${fmt(x.modify)} diubah · ${fmt(x.delete)} dihapus · ${fmt(x.contributors)} kontributor`;
             const stack = [...segOf(x)]
               .reverse()
               .filter((s) => s.v > 0)
@@ -518,12 +562,15 @@ fetch(primary + "?" + Date.now())
             return `<div class="daily-col" title="${title}"><div class="daily-stack">${stack}</div><small>${date}</small></div>`;
           })
           .join("")}</div>` +
-        `<div class="daily-legend"><span><i class="sw seg-new"></i>Dibuat</span><span><i class="sw seg-mod"></i>Diubah</span><span><i class="sw seg-del"></i>Dihapus</span></div>`;
+        `<p class="sub hours-note">Paling tinggi: ${fmtDayMonth(peakDay.time)} · ${fmt(peakDay.changes)} perubahan · ${fmt(peakDay.contributors)} kontributor</p>`;
     } else {
       $("trend").innerHTML = empty(
-        `Riwayat mulai dicatat ${t.first_record ? fmtDateTime(t.first_record) : "hari ini"}. Grafik muncul setelah 2 hari`,
+        `Belum ada data tren. Riwayat mulai dicatat ${t.first_record ? fmtDateTime(t.first_record) : "hari ini"}.`,
       );
     }
+
+    const objectsEl = $("objects");
+    if (objectsEl) objectsEl.innerHTML = objectsHTML(a);
 
     bars(
       $("tags"),

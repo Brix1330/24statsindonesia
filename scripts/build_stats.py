@@ -644,7 +644,7 @@ def load_organised_teams():
 
 
 # ---------------------------------------------------------------------------
-# 9. Riwayat untuk tren 7 hari
+# 9. Riwayat untuk tren (retensi 366 hari di cache)
 # ---------------------------------------------------------------------------
 
 def update_history(summary):
@@ -654,7 +654,7 @@ def update_history(summary):
         with open(path) as f:
             hist = json.load(f)
     hist = [h for h in hist if h["time"] != summary["time"]] + [summary]
-    hist = [h for h in hist if parse_time(h["time"]) > NOW - timedelta(days=8, hours=2)]
+    hist = [h for h in hist if parse_time(h["time"]) > NOW - timedelta(days=366, hours=2)]
     hist.sort(key=lambda h: h["time"])
     with open(path, "w") as f:
         json.dump(hist, f)
@@ -667,9 +667,13 @@ def update_history(summary):
     previous = closest(NOW - timedelta(hours=24), 4)
     daily = []
     for d in range(6, -1, -1):
-        h = closest(NOW - timedelta(days=d), 4)
+        target = NOW - timedelta(days=d)
+        h = closest(target, 4)
         if h:
             daily.append({"time": h["time"], **{k: h[k] for k in
+                          ("contributors", "changesets", "changes", "create", "modify", "delete")}})
+        else:
+            daily.append({"time": iso(target), **{k: None for k in
                           ("contributors", "changesets", "changes", "create", "modify", "delete")}})
     return {"previous": previous, "daily": daily, "first_record": hist[0]["time"]}
 

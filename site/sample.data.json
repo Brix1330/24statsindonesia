@@ -51,12 +51,12 @@
             },
             {
                 "time": "2026-12-10T16:25:56Z",
-                "contributors": 178,
-                "changesets": 418,
-                "changes": 51500,
-                "create": 29800,
-                "modify": 15200,
-                "delete": 6500
+                "contributors": null,
+                "changesets": null,
+                "changes": null,
+                "create": null,
+                "modify": null,
+                "delete": null
             },
             {
                 "time": "2026-12-11T16:25:56Z",
