@@ -54,20 +54,26 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="wrap">
+<div class="wrap wrap-head">
   <header>
     <h1>24 jam <span>OSM</span> Indonesia</h1>
     <div class="meta" id="meta">Statistik 24 jam terakhir — memuat data…</div>
   </header>
   <div id="banner"></div>
   <noscript><p class="banner">Halaman ini menampilkan statistik OpenStreetMap Indonesia yang diperbarui setiap jam dan membutuhkan JavaScript. Kunjungi <a href="https://www.openstreetmap.org">openstreetmap.org</a> untuk data langsung.</p></noscript>
+</div>
 
+<section class="map-section" aria-labelledby="map-title">
+  <h2 id="map-title" class="visually-hidden">Peta sebaran edit</h2>
+  <div id="map"><p class="empty">Peta sebaran edit OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div>
+</section>
+
+<div class="wrap wrap-body">
   <div class="kpis" id="kpis"><p class="empty">Ringkasan kontributor aktif, changeset, dan mapper baru OpenStreetMap Indonesia dalam 24 jam terakhir dimuat lewat JavaScript.</p></div>
 
   <section class="group" aria-labelledby="aktivitas-title">
     <h2 id="aktivitas-title">Aktivitas</h2>
     <div class="grid">
-    <section class="wide" aria-labelledby="map-title"><div class="card-head"><h2 id="map-title">Peta sebaran edit</h2><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="map-hint" aria-label="Info: Peta sebaran edit"><i data-lucide="info" class="icon" aria-hidden="true"></i></button><span class="hint-panel" id="map-hint" role="note">Titik tengah setiap changeset berdasarkan jumlah perubahan</span></span></div><div id="map"><p class="empty">Peta sebaran edit OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
     <section aria-labelledby="users-title"><div class="card-head"><h2 id="users-title">Top 10 kontributor</h2><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="users-hint" aria-label="Info: Top 10 kontributor"><i data-lucide="info" class="icon" aria-hidden="true"></i></button><span class="hint-panel" id="users-hint" role="note">Diurutkan menurut jumlah perubahan di changeset Indonesia</span></span></div><div id="users"><p class="empty">Peringkat kontributor OpenStreetMap Indonesia berdasarkan jumlah perubahan dimuat lewat JavaScript.</p></div></section>
     <section aria-labelledby="provs-title"><div class="card-head"><h2 id="provs-title">Top 10 provinsi</h2><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="provs-hint" aria-label="Info: Top 10 provinsi"><i data-lucide="info" class="icon" aria-hidden="true"></i></button><span class="hint-panel" id="provs-hint" role="note">Provinsi ditentukan dari titik tengah kotak changeset</span></span></div><div id="provs"><p class="empty">Peringkat provinsi paling aktif di OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
     <section class="chart-section" aria-labelledby="hours-title"><div class="card-head"><h2 id="hours-title">Jam paling sibuk (WIB)</h2><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="hours-hint" aria-label="Info: Jam paling sibuk (WIB)"><i data-lucide="info" class="icon" aria-hidden="true"></i></button><span class="hint-panel" id="hours-hint" role="note">Jumlah perubahan menurut jam changeset dibuat</span></span></div><div id="hours"><p class="empty">Grafik jam tersibuk pemetaan OSM Indonesia (WIB) dimuat lewat JavaScript.</p></div></section>
