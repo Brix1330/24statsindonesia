@@ -11,7 +11,8 @@ Sumber data:
   2. OSM API 0.6 /users           -> tanggal akun dibuat (new mapper)
   3. Replikasi per jam planet.osm -> create / modify / delete dan tag
   4. Osmose                       -> issue / warning yang terdeteksi
-  5. geoBoundaries IDN ADM1       -> batas provinsi (diunduh sekali, di-cache)
+  5. geoBoundaries IDN ADM1+ADM2    -> batas provinsi & kabupaten/kota
+                                       (diunduh sekali, di-cache)
 
 Hanya memakai pustaka standar Python, tidak perlu pip install.
 """
@@ -41,11 +42,13 @@ CACHE = os.path.join(ROOT, "cache")
 HOURS_DIR = os.path.join(CACHE, "hours")
 DEFAULT_OUT = os.path.join(ROOT, "site", "data.json")
 PROVINCES_FILE = os.path.join(CACHE, "provinces.geojson")
+REGENCIES_FILE = os.path.join(CACHE, "regencies.geojson")
 
 OSM_API = "https://api.openstreetmap.org/api/0.6"
 REPL_HOUR = "https://planet.openstreetmap.org/replication/hour"
 OSMOSE = "https://osmose.openstreetmap.fr/en/issues/open.json"
 GEOBOUNDARIES_API = "https://www.geoboundaries.org/api/current/gbOpen/IDN/ADM1/"
+GEOBOUNDARIES_ADM2_API = "https://www.geoboundaries.org/api/current/gbOpen/IDN/ADM2/"
 
 # Forum OSM (Discourse)
 FORUM = "https://community.openstreetmap.org"
@@ -134,22 +137,22 @@ def parse_time(s):
 
 
 # ---------------------------------------------------------------------------
-# Batas provinsi + point in polygon
+# Batas wilayah (provinsi & kabupaten/kota) + point in polygon
 # ---------------------------------------------------------------------------
 
-def load_provinces():
-    if not os.path.exists(PROVINCES_FILE):
-        print("Mengunduh batas provinsi dari geoBoundaries ...")
-        meta = get_json(GEOBOUNDARIES_API)
+def load_boundaries(path, api_url, label):
+    if not os.path.exists(path):
+        print(f"Mengunduh batas {label} dari geoBoundaries ...")
+        meta = get_json(api_url)
         url = meta.get("simplifiedGeometryGeoJSON") or meta["gjDownloadURL"]
         data = http_get(url, timeout=300)
         os.makedirs(CACHE, exist_ok=True)
-        with open(PROVINCES_FILE, "wb") as f:
+        with open(path, "wb") as f:
             f.write(data)
-    with open(PROVINCES_FILE, encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         gj = json.load(f)
 
-    provinces = []
+    regions = []
     for feat in gj["features"]:
         props = feat.get("properties", {})
         name = props.get("shapeName") or props.get("name") or "?"
@@ -157,13 +160,21 @@ def load_provinces():
         polys = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
         xs = [p[0] for poly in polys for p in poly[0]]
         ys = [p[1] for poly in polys for p in poly[0]]
-        provinces.append({
+        regions.append({
             "name": name,
             "polys": polys,
             "bbox": (min(xs), min(ys), max(xs), max(ys)),
         })
-    print(f"  {len(provinces)} provinsi dimuat")
-    return provinces
+    print(f"  {len(regions)} {label} dimuat")
+    return regions
+
+
+def load_provinces():
+    return load_boundaries(PROVINCES_FILE, GEOBOUNDARIES_API, "provinsi")
+
+
+def load_regencies():
+    return load_boundaries(REGENCIES_FILE, GEOBOUNDARIES_ADM2_API, "kabupaten/kota")
 
 
 def _in_ring(x, y, ring):
@@ -178,8 +189,8 @@ def _in_ring(x, y, ring):
     return inside
 
 
-def province_of(lon, lat, provinces):
-    for p in provinces:
+def region_of(lon, lat, regions):
+    for p in regions:
         b = p["bbox"]
         if not (b[0] <= lon <= b[2] and b[1] <= lat <= b[3]):
             continue
@@ -187,6 +198,11 @@ def province_of(lon, lat, provinces):
             if _in_ring(lon, lat, poly[0]) and not any(_in_ring(lon, lat, h) for h in poly[1:]):
                 return p["name"]
     return None
+
+
+def regency_label(name):
+    """Nama ADM2 untuk ditampilkan: kabupaten diberi awalan "Kab."."""
+    return name if name.startswith("Kota ") else f"Kab. {name}"
 
 
 # ---------------------------------------------------------------------------
@@ -227,7 +243,7 @@ def fetch_changesets():
     return list(found.values())
 
 
-def assign_provinces(changesets, provinces):
+def assign_provinces(changesets, provinces, regencies=None):
     result = []
     for cs in changesets:
         if "min_lon" not in cs:
@@ -237,11 +253,16 @@ def assign_provinces(changesets, provinces):
             continue
         lon = (cs["min_lon"] + cs["max_lon"]) / 2
         lat = (cs["min_lat"] + cs["max_lat"]) / 2
-        prov = province_of(lon, lat, provinces)
+        prov = region_of(lon, lat, provinces)
         if prov:
             cs["province"] = prov
+            if regencies:
+                cs["regency"] = region_of(lon, lat, regencies)
             result.append(cs)
     print(f"  {len(result)} changeset berpusat di provinsi Indonesia")
+    if regencies:
+        n_reg = sum(1 for cs in result if cs.get("regency"))
+        print(f"  {n_reg} changeset berpusat di kabupaten/kota Indonesia")
     return result
 
 
@@ -679,11 +700,14 @@ def main():
     print(f"Jendela: {iso(START)} s/d {iso(NOW)}")
 
     provinces = load_provinces()
+    # Batas kabupaten/kota bersifat opsional: tanpa ADM2 kartu kabupaten/kota
+    # kosong, tetapi statistik lain tetap jalan.
+    regencies = _opsional("Batas kabupaten/kota", load_regencies)
 
     print("1. Changeset ...")
     raw_cs = fetch_changesets()
     candidate_ids = {cs["id"] for cs in raw_cs}
-    changesets = assign_provinces(raw_cs, provinces)
+    changesets = assign_provinces(raw_cs, provinces, regencies)
     id_cs = {cs["id"]: cs for cs in changesets}
 
     print("2. User ...")
@@ -728,6 +752,7 @@ def main():
 
     per_user = defaultdict(lambda: {"changes": 0, "changesets": 0, "provinces": Counter()})
     per_prov = defaultdict(lambda: {"changes": 0, "changesets": 0, "users": set()})
+    per_reg = defaultdict(lambda: {"changes": 0, "changesets": 0, "users": set(), "provinces": Counter()})
     discussions, hashtags, editors = [], Counter(), Counter()
     hours = [0] * 24
     points, flagged = [], []
@@ -752,6 +777,14 @@ def main():
         p["changes"] += n
         p["changesets"] += 1
         p["users"].add(name)
+
+        reg = cs.get("regency")
+        if reg:
+            r = per_reg[reg]
+            r["changes"] += n
+            r["changesets"] += 1
+            r["users"].add(name)
+            r["provinces"][cs["province"]] += n
 
         if cs.get("comments_count", 0) > 0:
             discussions.append({"id": cs["id"], "user": name, "province": cs["province"],
@@ -819,6 +852,12 @@ def main():
                         "users": len(v["users"])} for k, v in per_prov.items()),
                       key=lambda r: -r["changes"])[:10]
 
+    top_reg = sorted(({"regency": regency_label(k),
+                        "province": v["provinces"].most_common(1)[0][0],
+                        "changes": v["changes"], "changesets": v["changesets"],
+                        "users": len(v["users"])} for k, v in per_reg.items()),
+                      key=lambda r: -r["changes"])[:10]
+
     total_changes = sum(cs.get("changes_count", 0) for cs in changesets)
     action_out = {a: {"total": sum(c.values()), "node": c.get("node", 0),
                       "way": c.get("way", 0), "relation": c.get("relation", 0)}
@@ -848,6 +887,7 @@ def main():
         "osmose": osmose,
         "actions": action_out,
         "top_provinces": top_prov,
+        "top_regencies": top_reg,
         "new_mappers": {
             "definition_days": NEW_MAPPER_DAYS,
             "count": len(new_mappers),

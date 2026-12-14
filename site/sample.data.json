@@ -427,6 +427,78 @@
             "users": 6
         }
     ],
+    "top_regencies": [
+        {
+            "regency": "Kota Bandung",
+            "province": "West Java",
+            "changes": 3100,
+            "changesets": 24,
+            "users": 14
+        },
+        {
+            "regency": "Kota Surabaya",
+            "province": "East Java",
+            "changes": 2900,
+            "changesets": 21,
+            "users": 11
+        },
+        {
+            "regency": "Kota Jakarta Selatan",
+            "province": "Jakarta Special Capital Region",
+            "changes": 2800,
+            "changesets": 20,
+            "users": 10
+        },
+        {
+            "regency": "Kab. Bogor",
+            "province": "West Java",
+            "changes": 2650,
+            "changesets": 19,
+            "users": 9
+        },
+        {
+            "regency": "Kota Semarang",
+            "province": "Central Java",
+            "changes": 2400,
+            "changesets": 17,
+            "users": 8
+        },
+        {
+            "regency": "Kota Makassar",
+            "province": "South Sulawesi",
+            "changes": 2300,
+            "changesets": 16,
+            "users": 9
+        },
+        {
+            "regency": "Kota Denpasar",
+            "province": "Bali",
+            "changes": 1800,
+            "changesets": 13,
+            "users": 7
+        },
+        {
+            "regency": "Kota Medan",
+            "province": "North Sumatra",
+            "changes": 1700,
+            "changesets": 12,
+            "users": 6
+        },
+        {
+            "regency": "Kab. Tangerang",
+            "province": "Banten",
+            "changes": 1400,
+            "changesets": 10,
+            "users": 5
+        },
+        {
+            "regency": "Kota Yogyakarta",
+            "province": "Special Region of Yogyakarta",
+            "changes": 1100,
+            "changesets": 8,
+            "users": 4
+        }
+    ],
     "new_mappers": {
         "definition_days": 30,
         "count": 12,

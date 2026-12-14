@@ -280,6 +280,7 @@ fetch(primary + "?" + Date.now())
     d.trend.daily ??= [];
     d.top_contributors ??= [];
     d.top_provinces ??= [];
+    d.top_regencies ??= [];
     d.top_tags ??= [];
     d.top_editors ??= [];
     d.hashtags ??= [];
@@ -292,7 +293,10 @@ fetch(primary + "?" + Date.now())
     d.discussions.list ??= [];
     d.organised_editing ??= [];
     if (d.forum) d.forum.topics ??= [];
-    if (d.notes) d.notes.opened_list ??= [];
+    if (d.notes) {
+      d.notes.opened_list ??= [];
+      d.notes.closed_list ??= [];
+    }
     if (d.tasking_manager) d.tasking_manager.projects ??= [];
     if (d.osmose) {
       d.osmose.top_new ??= [];
@@ -433,6 +437,20 @@ fetch(primary + "?" + Date.now())
         title: provID(r.province),
         value: `${fmt(r.changes)} <small>· ${r.users} org</small>`,
         width: (r.changes / topProvincesMax) * 100,
+        peak: i === 0,
+      });
+    });
+
+    const topRegencies = d.top_regencies;
+    const topRegenciesMax =
+      Math.max(...topRegencies.map((x) => x.changes)) || 1;
+    renderWithLoadMore("regs", topRegencies, (r, i) => {
+      return rankedRow({
+        rank: i + 1,
+        label: esc(r.regency),
+        title: r.province ? `${r.regency} · ${provID(r.province)}` : r.regency,
+        value: `${fmt(r.changes)} <small>· ${r.users} org</small>`,
+        width: (r.changes / topRegenciesMax) * 100,
         peak: i === 0,
       });
     });

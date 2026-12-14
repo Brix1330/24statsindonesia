@@ -40,6 +40,9 @@ def build_message(d, site_url):
     if d.get("top_provinces"):
         top = ", ".join(e(p["province"]) for p in d["top_provinces"][:3])
         lines.append(f"📍 Provinsi teraktif: {top}")
+    if d.get("top_regencies"):
+        top = ", ".join(e(p["regency"]) for p in d["top_regencies"][:3])
+        lines.append(f"🏙 Kabupaten/kota teraktif: {top}")
     if d.get("top_contributors"):
         top = ", ".join(e(u["user"]) for u in d["top_contributors"][:3])
         lines.append(f"🏅 Kontributor teraktif: {top}")

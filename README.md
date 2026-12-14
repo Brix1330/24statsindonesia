@@ -8,7 +8,7 @@ Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis
 
 - **Ringkasan & perubahan**: jumlah changeset, kontributor, perubahan, serta objek dibuat/diubah/dihapus (node/way/relation).
 - **Peta sebaran edit**: titik tengah setiap changeset (Leaflet), diperbesar menurut jumlah perubahan.
-- **Top 10 kontributor dan Top 10 provinsi**: dari changeset OSM API; provinsi dari titik tengah bbox changeset.
+- **Top 10 kontributor, provinsi, dan kabupaten/kota**: dari changeset OSM API; provinsi dan kabupaten/kota dari titik tengah bbox changeset.
 - **Jam paling sibuk (WIB)** dan **tren 7 hari**: dari waktu changeset dan riwayat harian yang disimpan di cache.
 - **Tag paling banyak disentuh** (15 teratas): dari replikasi diff per jam.
 - **Editor yang dipakai** dan **kampanye/hashtag**: dari tag `created_by`, `hashtags`, dan teks komentar changeset.
@@ -34,7 +34,7 @@ Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis
 3. `scripts/seo_render.py` menstempel `{{SITE_URL}}` di `site/index.html`, `site/robots.txt`, dan `site/sitemap.xml` (termasuk menyegarkan `<lastmod>` sitemap dari `generated_at`), serta mengisi token Google Search Console ke `<meta name="google-site-verification">` bila variable `GOOGLE_SITE_VERIFICATION` diisi (bila kosong, baris meta dihapus). Placeholder tetap disimpan di repo; hasil stempel hanya hidup di artefak Pages.
 4. Folder `site/` diunggah sebagai artefak GitHub Pages. Sisi browser, `site/index.html` adalah kerangka halaman, sedangkan `site/app.js` (dengan `site/styles.css`) yang mengambil `data.json` dan menggambar peta, grafik, dan tabel. Jika `data.json` tidak tersedia, halaman memakai `site/sample.data.json` sebagai cadangan, dan `?sample=1` selalu memaksa data contoh (dengan banner "data contoh").
 
-Folder `cache/` (disimpan dengan actions/cache di CI) berisi ringkasan diff per jam, batas provinsi (`provinces.geojson`), snapshot Osmose, dan riwayat tren: supaya tiap jam hanya memproses satu file diff baru. Build berhenti jika lebih dari 20% chunk data pengguna gagal diambil, agar data parsial tidak terbit diam-diam.
+Folder `cache/` (disimpan dengan actions/cache di CI) berisi ringkasan diff per jam, batas provinsi (`provinces.geojson`) dan kabupaten/kota (`regencies.geojson`, ±11 MB, diunduh sekali), snapshot Osmose, dan riwayat tren: supaya tiap jam hanya memproses satu file diff baru. Build berhenti jika lebih dari 20% chunk data pengguna gagal diambil, agar data parsial tidak terbit diam-diam.
 
 ## Menjalankan lokal
 
@@ -102,6 +102,7 @@ cache/                         # ringkasan diff, batas provinsi, snapshot Osmose
 
 - **Provinsi** ditentukan dari titik tengah kotak (bbox) changeset yang dicocokkan ke poligon provinsi geoBoundaries. Changeset dengan bentang lebih dari 5° pada sumbu mana pun dilewati, dan changeset yang titik tengahnya jatuh di luar semua poligon provinsi tidak dihitung: keduanya biasanya edit massal lintas wilayah atau di laut.
 - **Batas provinsi** menggunakan data dari geoBoundaries (cache/provinces.geojson), yang secara bawaan hanya mencakup 34 provinsi (sebelum pemekaran Papua).
+- **Kabupaten/kota** ditentukan dengan cara yang sama dari titik tengah bbox changeset yang dicocokkan ke poligon ADM2 geoBoundaries (519 unit: 417 kabupaten, 102 kota; nama kabupaten ditulis dengan awalan «Kab.»). DKI Jakarta terbagi menjadi lima kota administrasi, jadi tidak muncul sebagai satu entri «Kota Jakarta». Changeset yang titik tengahnya jatuh di luar semua poligon ADM2 tersederhanakan tidak masuk hitungan kartu ini, meskipun tetap terhitung pada provinsinya.
 - **Tag "disentuh"** dihitung dari semua tag pada elemen yang dibuat atau diubah. Diff OSM tidak menyimpan versi sebelumnya, jadi tag yang tidak berubah pada elemen yang dimodifikasi ikut terhitung.
 - **Created/modified/deleted** hanya untuk changeset kandidat dalam jendela 24 jam yang aktivitasnya masih tercatat di ringkasan diff setelah awal jendela.
 - **Issue Osmose** bukan per 24 jam secara langsung. Website membandingkan jumlah issue terbuka sekarang dengan snapshot sekitar 24 jam lalu. Perbandingan ini baru muncul setelah situs berjalan satu hari. Osmose juga tidak memperbarui setiap provinsi setiap jam, dan kegagalan pada satu level diteruskan sebagai data parsial (terutama level 1/major patut diperhatikan di log build).
@@ -116,4 +117,4 @@ cache/                         # ringkasan diff, batas provinsi, snapshot Osmose
 
 ## Atribusi & lisensi data
 
-Data © kontributor OpenStreetMap (ODbL). Issue dari Osmose. Batas provinsi dari geoBoundaries (CC BY 4.0). Proyek Tasking Manager dari HOT.
+Data © kontributor OpenStreetMap (ODbL). Issue dari Osmose. Batas provinsi dan kabupaten/kota dari geoBoundaries (CC BY 4.0). Proyek Tasking Manager dari HOT.

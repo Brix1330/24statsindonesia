@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>24 Jam OSM Indonesia | Statistik Kontributor, Provinsi &amp; Osmose Hari Ini</title>
-<meta name="description" content="Statistik OpenStreetMap Indonesia 24 jam terakhir: kontributor terbanyak, provinsi paling aktif, tag, issue Osmose, mapper baru, Tasking Manager. Diperbarui tiap jam.">
+<meta name="description" content="Statistik OpenStreetMap Indonesia 24 jam terakhir: kontributor terbanyak, provinsi dan kabupaten/kota paling aktif, tag, issue Osmose, mapper baru, Tasking Manager. Diperbarui tiap jam.">
 <link rel="canonical" href="{{SITE_URL}}">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta name="theme-color" content="#418639">
@@ -14,7 +14,7 @@
 <meta property="og:locale" content="id_ID">
 <meta property="og:site_name" content="24 Jam OSM Indonesia">
 <meta property="og:title" content="24 Jam OSM Indonesia | Statistik OSM Hari Ini">
-<meta property="og:description" content="Top kontributor, provinsi, tag, dan issue Osmose Indonesia dalam 24 jam terakhir. Diperbarui otomatis setiap jam.">
+<meta property="og:description" content="Top kontributor, provinsi, kabupaten/kota, tag, dan issue Osmose Indonesia dalam 24 jam terakhir. Diperbarui otomatis setiap jam.">
 <meta property="og:url" content="{{SITE_URL}}">
 <meta property="og:image" content="{{SITE_URL}}og.png">
 <meta property="og:image:width" content="1200">
@@ -23,7 +23,7 @@
 <meta property="og:image:alt" content="Ringkasan statistik OpenStreetMap Indonesia 24 jam terakhir">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="24 Jam OSM Indonesia | Statistik OSM Hari Ini">
-<meta name="twitter:description" content="Top kontributor, provinsi, tag, dan issue Osmose Indonesia dalam 24 jam terakhir.">
+<meta name="twitter:description" content="Top kontributor, provinsi, kabupaten/kota, tag, dan issue Osmose Indonesia dalam 24 jam terakhir.">
 <meta name="twitter:image" content="{{SITE_URL}}og.png">
 <meta name="twitter:image:alt" content="Ringkasan statistik OpenStreetMap Indonesia 24 jam terakhir">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -73,9 +73,12 @@
 
   <section class="group" aria-labelledby="aktivitas-title">
     <h2 id="aktivitas-title">Aktivitas</h2>
-    <div class="grid">
+    <div class="trio-row">
     <section aria-labelledby="users-title"><div class="card-head"><h2 id="users-title">Top 10 kontributor</h2><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="users-hint" aria-label="Info: Top 10 kontributor"><i data-lucide="info" class="icon" aria-hidden="true"></i></button><span class="hint-panel" id="users-hint" role="note">Diurutkan menurut jumlah perubahan di changeset Indonesia</span></span></div><div id="users"><p class="empty">Peringkat kontributor OpenStreetMap Indonesia berdasarkan jumlah perubahan dimuat lewat JavaScript.</p></div></section>
     <section aria-labelledby="provs-title"><div class="card-head"><h2 id="provs-title">Top 10 provinsi</h2><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="provs-hint" aria-label="Info: Top 10 provinsi"><i data-lucide="info" class="icon" aria-hidden="true"></i></button><span class="hint-panel" id="provs-hint" role="note">Provinsi ditentukan dari titik tengah kotak changeset</span></span></div><div id="provs"><p class="empty">Peringkat provinsi paling aktif di OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="regs-title"><div class="card-head"><h2 id="regs-title">Top 10 kabupaten/kota</h2><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="regs-hint" aria-label="Info: Top 10 kabupaten/kota"><i data-lucide="info" class="icon" aria-hidden="true"></i></button><span class="hint-panel" id="regs-hint" role="note">Kabupaten/kota ditentukan dari titik tengah kotak changeset.</span></span></div><div id="regs"><p class="empty">Peringkat kabupaten/kota paling aktif di OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+  </div>
+  <div class="grid">
     <section class="chart-section" aria-labelledby="hours-title"><div class="card-head"><h2 id="hours-title">Jam paling sibuk (WIB)</h2><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="hours-hint" aria-label="Info: Jam paling sibuk (WIB)"><i data-lucide="info" class="icon" aria-hidden="true"></i></button><span class="hint-panel" id="hours-hint" role="note">Jumlah perubahan menurut jam changeset dibuat</span></span></div><div id="hours"><p class="empty">Grafik jam tersibuk pemetaan OSM Indonesia (WIB) dimuat lewat JavaScript.</p></div></section>
     <section class="chart-section" aria-labelledby="trend-title"><div class="card-head"><h2 id="trend-title">Tren 7 hari</h2><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="trend-sub" aria-label="Info: Tren 7 hari"><i data-lucide="info" class="icon" aria-hidden="true"></i></button><span class="hint-panel" id="trend-sub" role="note">Jumlah perubahan dalam 24 jam yang dicatat harian</span></span></div><div id="trend"><p class="empty">Tren aktivitas harian OpenStreetMap Indonesia 7 hari terakhir dimuat lewat JavaScript.</p></div></section>
     <section aria-labelledby="tags-title"><div class="card-head"><h2 id="tags-title">Tag paling banyak disentuh</h2><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="tags-hint" aria-label="Info: Tag paling banyak disentuh"><i data-lucide="info" class="icon" aria-hidden="true"></i></button><span class="hint-panel" id="tags-hint" role="note">Tag pada elemen yang dibuat atau diubah</span></span></div><div id="tags"><p class="empty">Tag OpenStreetMap yang paling banyak disentuh dalam 24 jam terakhir dimuat lewat JavaScript.</p></div></section>
@@ -106,7 +109,7 @@
 
   <footer>
     Data © kontributor <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> (ODbL).
-    Issue dari <a href="https://osmose.openstreetmap.fr" rel="noopener">Osmose</a>. Batas provinsi dari
+    Issue dari <a href="https://osmose.openstreetmap.fr" rel="noopener">Osmose</a>. Batas provinsi dan kabupaten/kota dari
     <a href="https://www.geoboundaries.org" rel="noopener">geoBoundaries</a> (CC BY 4.0). Proyek dari
     <a href="https://tasks.hotosm.org" rel="noopener">HOT Tasking Manager</a>. Diperbarui otomatis setiap jam.
   </footer>

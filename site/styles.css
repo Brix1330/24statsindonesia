@@ -243,6 +243,16 @@ h3, section.group > h2 {
   gap: var(--space-5);
 }
 
+.trio-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-5);
+}
+
+.trio-row + .grid {
+  margin-top: var(--space-5);
+}
+
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -257,7 +267,8 @@ h3, section.group > h2 {
 }
 
 @media (max-width: 900px) {
-  .grid {
+  .grid,
+  .trio-row {
     grid-template-columns: 1fr;
   }
 
@@ -411,7 +422,8 @@ section p.sub {
   margin-left: auto;
 }
 
-.grid > section {
+.grid > section,
+.trio-row > section {
   position: relative;
 }
 
