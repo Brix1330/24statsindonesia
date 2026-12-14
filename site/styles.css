@@ -22,12 +22,16 @@
   --color-text: var(--ink-900);
   --color-text-muted: var(--ink-500);
   --color-primary: var(--color-brand);
+  --color-primary-deep: var(--color-brand-dark);
   --color-success: var(--color-brand);
   --color-warning: var(--color-warn-500);
   --color-warning-container: var(--color-warn-100);
   --color-error: var(--color-error-500);
   --color-success-muted: color-mix(in srgb, var(--color-brand) 12%, transparent);
   --color-error-muted: color-mix(in srgb, var(--color-error-500) 12%, transparent);
+  --color-success-hover: var(--color-brand-dark);
+  --color-warning-hover: color-mix(in srgb, var(--color-warn-500) 82%, black);
+  --color-error-hover: color-mix(in srgb, var(--color-error-500) 82%, black);
   --color-border: var(--ink-200);
   --color-border-strong: var(--ink-300);
 
@@ -237,12 +241,7 @@ h3, section.group > h2 {
   color: var(--color-text-muted);
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-5);
-}
-
+.grid,
 .trio-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -509,7 +508,7 @@ code {
 }
 
 code {
-  color: var(--color-brand-dark);
+  color: var(--color-primary-deep);
   background: var(--ink-100);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-xs);
@@ -614,15 +613,18 @@ a {
   border-radius: var(--radius-xs) var(--radius-xs) 0 0;
 }
 
-.seg-new {
+.seg-new,
+.act-create {
   background: var(--color-success);
 }
 
-.seg-mod {
+.seg-mod,
+.act-change {
   background: var(--color-warning);
 }
 
-.seg-del {
+.seg-del,
+.act-delete {
   background: var(--color-error);
 }
 
@@ -666,7 +668,7 @@ a {
 
 .tag.success {
   background: var(--color-success-muted);
-  color: var(--color-brand-dark);
+  color: var(--color-primary-deep);
 }
 
 br + .tag,
@@ -763,15 +765,15 @@ button,
 }
 
 .daily-col:hover .seg-new {
-  background: var(--color-brand-dark);
+  background: var(--color-success-hover);
 }
 
 .daily-col:hover .seg-mod {
-  background: color-mix(in srgb, var(--color-warning) 82%, black);
+  background: var(--color-warning-hover);
 }
 
 .daily-col:hover .seg-del {
-  background: color-mix(in srgb, var(--color-error) 82%, black);
+  background: var(--color-error-hover);
 }
 
 .track i.peak,
@@ -885,18 +887,6 @@ button,
   height: 100%;
 }
 
-.act-create {
-  background: var(--color-success);
-}
-
-.act-change {
-  background: var(--color-warning);
-}
-
-.act-delete {
-  background: var(--color-error);
-}
-
 .obj-meta {
   margin: var(--space-2) 0 0;
   font-size: var(--text-meta);
@@ -1003,7 +993,7 @@ footer a {
 }
 
 *:focus-visible {
-  outline: 2px solid var(--color-brand-dark);
+  outline: 2px solid var(--color-primary-deep);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }

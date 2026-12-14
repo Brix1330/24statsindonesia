@@ -181,6 +181,8 @@ const empty = (t) => `<p class="empty">${t}</p>`;
 const icon = (name) =>
   `<i data-lucide="${name}" class="icon" stroke-width="1.5" aria-hidden="true"></i>`;
 const listDot = `<span class="list-dot" aria-hidden="true"></span>`;
+const tag = (text, variant = "") =>
+  `<span class="tag${variant ? ` ${variant}` : ""}">${esc(text)}</span>`;
 
 function rankedRow({ rank, label, title, value, width, peak = false }) {
   return `<div class="row"><span class="rank">${rank}</span><div class="label"><span class="name" title="${esc(title)}">${label}</span><div class="track"><i class="${peak ? "peak" : ""}" style="width:${width.toFixed(1)}%"></i></div></div><span class="num">${value}</span></div>`;
@@ -221,6 +223,10 @@ function objectsHTML(actions) {
 
 function bigStat(value) {
   return `<div class="big">${value}</div>`;
+}
+
+function extLink(href, inner, { title, cls } = {}) {
+  return `<a href="${href}" target="_blank" rel="noopener"${cls ? ` class="${cls}"` : ""}${title ? ` title="${esc(title)}"` : ""}>${inner}</a>`;
 }
 
 function btnLink(href, iconName, label) {
@@ -369,7 +375,7 @@ fetch(primary + "?" + Date.now())
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 18,
         attribution:
-          '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">kontributor OpenStreetMap</a>',
+          `© ${extLink("https://www.openstreetmap.org/copyright", "kontributor OpenStreetMap")}`,
       }).addTo(map);
 
       let lastZoomTime = 0;
@@ -458,7 +464,7 @@ fetch(primary + "?" + Date.now())
           fillOpacity: 0.25,
         })
           .bindPopup(
-            `<a href="${osmCs(id)}" target="_blank" rel="noopener">Changeset #${id}</a><br>${esc(user)} · ${fmt(n)} perubahan`,
+            `${extLink(osmCs(id), `Changeset #${id}`)}<br>${esc(user)} · ${fmt(n)} perubahan`,
           )
           .addTo(map);
       });
@@ -476,7 +482,7 @@ fetch(primary + "?" + Date.now())
       const userName = esc(r.user);
       return rankedRow({
         rank: i + 1,
-        label: `<a href="${osmUser(r.user)}" target="_blank" rel="noopener" title="${userName}">${userName}</a>${r.new_mapper ? '<span class="tag">baru</span>' : ""}`,
+        label: `${extLink(osmUser(r.user), userName, { title: r.user })}${r.new_mapper ? tag("baru") : ""}`,
         title: r.user,
         value: `${fmt(r.changes)} <small>· ${r.changesets} cs</small>`,
         width: (r.changes / topContributorsMax) * 100,
@@ -621,7 +627,7 @@ fetch(primary + "?" + Date.now())
       $("hashtags"),
       d.hashtags.slice(0, 10),
       (r) =>
-        `<a href="${osmchaHashtag(r.tag)}" target="_blank" rel="noopener" title="${esc(r.tag)}"><code>${esc(r.tag)}</code></a>`,
+        extLink(osmchaHashtag(r.tag), `<code>${esc(r.tag)}</code>`, { title: r.tag }),
       (r) => r.changesets,
       () => " cs",
     );
@@ -644,7 +650,7 @@ fetch(primary + "?" + Date.now())
               const validatedPct = p.validated ?? "?";
               return infoRow(
                 i + 1,
-                `<a href="${p.url}" target="_blank" rel="noopener" title="${projectName}">${projectName}</a>${p.active_24h ? '<span class="tag">aktif</span>' : ""}<br><small class="sub" title="${orgName} · ${mappedPct}% dipetakan · ${validatedPct}% divalidasi">${orgName} · ${mappedPct}% dipetakan · ${validatedPct}% divalidasi</small>`,
+                `${extLink(p.url, projectName, { title: p.name })}${p.active_24h ? tag("aktif") : ""}<br><small class="sub" title="${orgName} · ${mappedPct}% dipetakan · ${validatedPct}% divalidasi">${orgName} · ${mappedPct}% dipetakan · ${validatedPct}% divalidasi</small>`,
                 `<span class="num"><small>${timeAgo(p.last_updated)}</small></span>`,
               );
             })
@@ -675,7 +681,7 @@ fetch(primary + "?" + Date.now())
         }
         return infoRow(
           listDot,
-          `<a href="${osmUser(u.name)}" target="_blank" rel="noopener" title="${userName}">${userName}</a><small class="sub" title="${esc(metaPlain.join(" · "))}">${meta.join(" · ")}</small>`,
+          `${extLink(osmUser(u.name), userName, { title: u.name })}<small class="sub" title="${esc(metaPlain.join(" · "))}">${meta.join(" · ")}</small>`,
           btnLink(osmMsg(u.name), "message-circle", "Sapa"),
         );
       });
@@ -696,7 +702,7 @@ fetch(primary + "?" + Date.now())
           const commentText = esc(c.comment);
           return infoRow(
             c.comments,
-            `<a href="${osmCs(c.id)}" target="_blank" rel="noopener">#${c.id}</a> · ${esc(c.user)}<br><small class="sub" title="${commentText}">${commentText}</small>`,
+            `${extLink(osmCs(c.id), `#${c.id}`)} · ${esc(c.user)}<br><small class="sub" title="${commentText}">${commentText}</small>`,
             `<span class="num"><small>${esc(provID(c.province))}</small></span>`,
           );
         },
@@ -714,7 +720,7 @@ fetch(primary + "?" + Date.now())
       );
     } else {
       $("forum-sub").innerHTML =
-        `Dari <a href="${f.category_url}" target="_blank" rel="noopener">kategori Indonesia</a> dan topik lain yang menyebut Indonesia. ${fmt(f.new_topics)} topik baru.`;
+        `Dari ${extLink(f.category_url, "kategori Indonesia")} dan topik lain yang menyebut Indonesia. ${fmt(f.new_topics)} topik baru.`;
       const forumPrefix = bigStat(fmt(f.active_topics));
       const topics = f.topics;
       if (topics.length) {
@@ -725,7 +731,7 @@ fetch(primary + "?" + Date.now())
             const topicTitle = esc(t.title);
             return infoRow(
               t.posts_count ?? "",
-              `<a href="${t.url}" target="_blank" rel="noopener" title="${topicTitle}">${topicTitle}</a>${t.new ? '<span class="tag">baru</span>' : ""}<br><small class="sub">${esc(t.source)} · terakhir oleh ${esc(t.last_poster || "?")} · ${timeAgo(t.last_posted_at)}</small>`,
+              `${extLink(t.url, topicTitle, { title: t.title })}${t.new ? tag("baru") : ""}<br><small class="sub">${esc(t.source)} · terakhir oleh ${esc(t.last_poster || "?")} · ${timeAgo(t.last_posted_at)}</small>`,
               `<span class="num"><small>${fmt(t.views)} dilihat</small></span>`,
             );
           },
@@ -774,7 +780,7 @@ fetch(primary + "?" + Date.now())
             const commentText = esc(c.comment);
             return infoRow(
               i + 1,
-              `<a href="${osmCs(c.id)}" target="_blank" rel="noopener">#${c.id}</a> · ${esc(c.user)} · ${esc(provID(c.province))}<br>${c.reasons.map((x) => `<span class="tag warn">${esc(x)}</span>`).join(" ")}<br><small class="sub" title="${commentText}">${commentText}</small>`,
+              `${extLink(osmCs(c.id), `#${c.id}`)} · ${esc(c.user)} · ${esc(provID(c.province))}<br>${c.reasons.map((x) => tag(x, "warn")).join(" ")}<br><small class="sub" title="${commentText}">${commentText}</small>`,
               btnLink(`https://osmcha.org/changesets/${c.id}`, "external-link", "OSMCha"),
             );
           },
@@ -828,9 +834,7 @@ fetch(primary + "?" + Date.now())
           notesList,
           (n) => {
             const noteText = esc(n.text) || "(tanpa teks)";
-            const badge = n.closed
-              ? `<span class="tag success">Selesai</span>`
-              : "";
+            const badge = n.closed ? tag("Selesai", "success") : "";
             let sub = `${esc(n.by)} · ${esc(provID(n.province))} · `;
             if (!openedIds.has(n.id)) {
               sub += `diselesaikan oleh ${esc(n.closed_by || "anonim")} ${timeAgo(n.closed_at || n.time)}`;
@@ -841,7 +845,7 @@ fetch(primary + "?" + Date.now())
             }
             return infoRow(
               listDot,
-              `<span class="note-line"><a class="note-text" href="${n.url}" target="_blank" rel="noopener" title="${noteText}">${noteText}</a>${badge}</span><small class="sub">${sub}</small>`,
+              `<span class="note-line">${extLink(n.url, noteText, { cls: "note-text", title: n.text || "(tanpa teks)" })}${badge}</span><small class="sub">${sub}</small>`,
               `<span class="num"></span>`,
             );
           },
@@ -873,7 +877,7 @@ fetch(primary + "?" + Date.now())
           const titleText = esc(r.title);
           return rankedRow({
             rank: i + 1,
-            label: `${titleText}<span class="tag lvl-${r.level}">${r.level}</span>`,
+            label: `${titleText}${tag(r.level, `lvl-${r.level}`)}`,
             title: r.title,
             value: `${fmt(useNew ? r.change_24h : r.count)}${useNew ? ` <small>/ ${fmt(r.count)}</small>` : ""}`,
             width: ((useNew ? r.change_24h : r.count) / maxVal) * 100,
