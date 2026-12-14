@@ -24,6 +24,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -106,7 +107,7 @@ def http_get(url, timeout=120, retries=3):
                     return buf.getvalue()
                 else:
                     return r.read()
-        except Exception as e:  # noqa: BLE001
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
             last = e
             print(f"  ! {url} percobaan {attempt}: {e}", file=sys.stderr)
             time.sleep(5 * attempt)
@@ -248,13 +249,15 @@ def fetch_users(uids):
     users = {}
     uids = list(uids)
     total_chunks = (len(uids) + 99) // 100
+    failed_chunks = 0
     for chunk_no, i in enumerate(range(0, len(uids), 100), 1):
         chunk = ",".join(str(u) for u in uids[i:i + 100])
         print(f"  user {chunk_no}/{total_chunks}")
         try:
             data = get_json(f"{OSM_API}/users.json?users={chunk}")
-        except Exception as e:  # noqa: BLE001
-            print(f"  ! gagal ambil user: {e}", file=sys.stderr)
+        except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError, KeyError, TimeoutError, ConnectionError) as e:
+            failed_chunks += 1
+            print(f"  ! gagal ambil user chunk {chunk_no}: {e}", file=sys.stderr)
             continue
         for item in data.get("users", []):
             u = item["user"]
@@ -264,6 +267,11 @@ def fetch_users(uids):
                 "changesets_total": (u.get("changesets") or {}).get("count"),
             }
         time.sleep(1)
+    if failed_chunks:
+        pct = failed_chunks * 100 // max(1, total_chunks)
+        print(f"  ! {failed_chunks}/{total_chunks} user chunk(s) gagal ({pct}%)", file=sys.stderr)
+        if pct > 20:
+            raise RuntimeError(f"Terlalu banyak chunk user gagal: {pct}%")
     return users
 
 
@@ -365,13 +373,15 @@ LEVEL_NAME = {1: "major", 2: "normal", 3: "minor"}
 
 def fetch_osmose():
     current = {}
+    levels_ok = set()
     for level in (1, 2, 3):
         q = urllib.parse.urlencode({"country": "indonesia*", "item": "xxxx", "level": level})
         try:
             data = get_json(f"{OSMOSE}?{q}", timeout=300)
-        except Exception as e:  # noqa: BLE001
-            print(f"  ! Osmose level {level} gagal: {e}", file=sys.stderr)
+        except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError, TimeoutError, ConnectionError) as e:
+            print(f"  ! Osmose level {level} ({LEVEL_NAME[level]}) gagal: {e}", file=sys.stderr)
             continue
+        levels_ok.add(level)
         for g in data.get("errors_groups", []):
             key = f"{g['item']}/{g['class']}"
             row = current.setdefault(key, {
@@ -380,6 +390,9 @@ def fetch_osmose():
             })
             row["count"] += g.get("count", 0)
         time.sleep(2)
+
+    if 1 not in levels_ok:
+        print("  !! PERINGATAN: Osmose level 1 (major) GAGAL — issue kritis mungkin terlewat", file=sys.stderr)
 
     # Bandingkan dengan snapshot sekitar 24 jam lalu untuk melihat yang baru.
     snap_path = os.path.join(CACHE, "osmose_snapshots.json")
@@ -501,8 +514,8 @@ def fetch_notes(provinces):
                 try:
                     for f in get_json(url).get("features", []):
                         notes[f["properties"]["id"]] = f
-                except Exception as e:  # noqa: BLE001
-                    print(f"  ! notes {tile}: {e}", file=sys.stderr)
+                except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError, TimeoutError, ConnectionError) as e:
+                    print(f"  ! notes bbox={tile[0]},{tile[1]},{tile[2]},{tile[3]}: {e}", file=sys.stderr)
                 time.sleep(1)
             y += 5
         x += 5
