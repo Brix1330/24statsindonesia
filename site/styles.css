@@ -26,6 +26,7 @@
   --color-warning: var(--color-warn-500);
   --color-warning-container: var(--color-warn-100);
   --color-error: var(--color-error-500);
+  --color-success-muted: color-mix(in srgb, var(--color-brand) 12%, transparent);
   --color-error-muted: color-mix(in srgb, var(--color-error-500) 12%, transparent);
   --color-border: var(--ink-200);
   --color-border-strong: var(--ink-300);
@@ -529,6 +530,14 @@ code {
   border-bottom: 1px solid var(--color-border);
 }
 
+.row:has(small.sub) {
+  align-items: flex-start;
+}
+
+.row:has(small.sub) .rank {
+  padding-top: 3px;
+}
+
 .row:last-child {
   border-bottom: 0;
 }
@@ -661,6 +670,32 @@ a {
   color: var(--color-error);
 }
 
+.tag.success {
+  background: var(--color-success-muted);
+  color: var(--color-brand-dark);
+}
+
+br + .tag,
+.note-line .tag {
+  margin-left: 0;
+}
+
+.note-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.note-text {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  line-clamp: 2;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .big {
   font-size: var(--text-stat);
   font-weight: var(--weight-semibold);
@@ -675,8 +710,13 @@ a {
   flex-wrap: wrap;
 }
 
+.pair .big {
+  display: inline-block;
+  margin: 0 var(--space-1) var(--space-3) 0;
+}
+
 .pair div small {
-  display: block;
+  display: inline;
   color: var(--color-text-muted);
   font-size: var(--text-meta);
 }

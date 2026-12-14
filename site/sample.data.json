@@ -1320,6 +1320,8 @@
                 "text": "catatan_12",
                 "by": "user_4",
                 "time": "2026-12-13T14:15:56Z",
+                "closed": true,
+                "closed_at": "2026-12-13T14:15:56Z",
                 "closed_by": "user_1"
             },
             {
@@ -1331,6 +1333,8 @@
                 "text": "catatan_13",
                 "by": "anonim",
                 "time": "2026-12-13T07:45:56Z",
+                "closed": true,
+                "closed_at": "2026-12-13T07:45:56Z",
                 "closed_by": "user_3"
             },
             {
@@ -1342,6 +1346,8 @@
                 "text": "catatan_14",
                 "by": "user_8",
                 "time": "2026-12-13T01:00:56Z",
+                "closed": true,
+                "closed_at": "2026-12-13T01:00:56Z",
                 "closed_by": "user_6"
             },
             {
@@ -1353,6 +1359,8 @@
                 "text": "catatan_15",
                 "by": "user_2",
                 "time": "2026-12-12T19:30:56Z",
+                "closed": true,
+                "closed_at": "2026-12-12T19:30:56Z",
                 "closed_by": "anonim"
             }
         ]

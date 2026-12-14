@@ -690,16 +690,53 @@ fetch(primary + "?" + Date.now())
       );
     } else {
       const notesPrefix = `<div class="pair"><div>${bigStat(fmt(no.opened))}<small>dibuka</small></div><div>${bigStat(fmt(no.closed))}<small>diselesaikan</small></div></div>`;
-      const openedList = no.opened_list;
-      if (openedList.length) {
+      const closedById = new Map(no.closed_list.map((c) => [c.id, c]));
+      const openedIds = new Set(no.opened_list.map((n) => n.id));
+      const notesList = no.opened_list.map((n) => {
+        const c = closedById.get(n.id);
+        return {
+          ...n,
+          closed: Boolean(n.closed || c),
+          closed_by: n.closed_by ?? c?.closed_by,
+          closed_at: n.closed_at ?? c?.time,
+        };
+      });
+      for (const c of no.closed_list) {
+        if (!openedIds.has(c.id)) {
+          notesList.push({
+            ...c,
+            closed: true,
+            closed_at: c.closed_at ?? c.time,
+          });
+        }
+      }
+      const ts = (iso) =>
+        iso
+          ? new Date(iso.replace(" UTC", "Z").replace(" ", "T")).getTime() || 0
+          : 0;
+      notesList.sort(
+        (a, b) => ts(b.closed_at || b.time) - ts(a.closed_at || a.time),
+      );
+      if (notesList.length) {
         renderWithLoadMore(
           "notes",
-          openedList,
-          (n, i) => {
+          notesList,
+          (n) => {
             const noteText = esc(n.text) || "(tanpa teks)";
+            const badge = n.closed
+              ? `<span class="tag success">Selesai</span>`
+              : "";
+            let sub = `${esc(n.by)} · ${esc(provID(n.province))} · `;
+            if (!openedIds.has(n.id)) {
+              sub += `diselesaikan oleh ${esc(n.closed_by || "anonim")} ${timeAgo(n.closed_at || n.time)}`;
+            } else if (n.closed) {
+              sub += `dibuka ${timeAgo(n.time)} · diselesaikan oleh ${esc(n.closed_by || "anonim")} ${timeAgo(n.closed_at)}`;
+            } else {
+              sub += timeAgo(n.time);
+            }
             return infoRow(
               listDot,
-              `<a href="${n.url}" target="_blank" rel="noopener" title="${noteText}">${noteText}</a><br><small class="sub">${esc(n.by)} · ${esc(provID(n.province))} · ${timeAgo(n.time)}</small>`,
+              `<span class="note-line"><a class="note-text" href="${n.url}" target="_blank" rel="noopener" title="${noteText}">${noteText}</a>${badge}</span><small class="sub">${sub}</small>`,
               `<span class="num"></span>`,
             );
           },

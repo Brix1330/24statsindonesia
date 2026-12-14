@@ -549,11 +549,15 @@ def fetch_notes(provinces):
     for f in notes.values():
         p = f["properties"]
         lon, lat = f["geometry"]["coordinates"]
-        prov = province_of(lon, lat, provinces)
+        prov = region_of(lon, lat, provinces)
         if not prov:
             continue
         comments = p.get("comments") or []
         first = comments[0] if comments else {}
+        closed_at = p.get("closed_at")
+        closer = None
+        if closed_at:
+            closer = next((c.get("user") for c in reversed(comments) if c.get("action") == "closed"), None)
         row = {
             "id": p["id"],
             "url": f"https://www.openstreetmap.org/note/{p['id']}",
@@ -561,12 +565,16 @@ def fetch_notes(provinces):
             "lat": round(lat, 5), "lon": round(lon, 5),
             "text": (first.get("text") or "")[:160],
             "by": first.get("user") or "anonim",
+            "closed": bool(closed_at),
         }
         if p.get("date_created") and parse_time(p["date_created"]) >= START:
-            opened.append(row | {"time": p["date_created"]})
-        if p.get("closed_at") and parse_time(p["closed_at"]) >= START:
-            closer = next((c.get("user") for c in reversed(comments) if c.get("action") == "closed"), None)
-            closed.append(row | {"time": p["closed_at"], "closed_by": closer or "anonim"})
+            opened_row = row | {"time": p["date_created"]}
+            if closed_at:
+                opened_row |= {"closed_by": closer or "anonim", "closed_at": closed_at}
+            opened.append(opened_row)
+        if closed_at and parse_time(closed_at) >= START:
+            closed.append(row | {"time": closed_at, "closed_at": closed_at,
+                                 "closed_by": closer or "anonim"})
 
     opened.sort(key=lambda r: r["time"], reverse=True)
     closed.sort(key=lambda r: r["time"], reverse=True)
