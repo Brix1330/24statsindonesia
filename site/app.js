@@ -4,6 +4,41 @@ document.addEventListener("dragstart", (e) => {
   }
 });
 
+if (window.lucide) lucide.createIcons();
+
+document.querySelectorAll(".hint-btn").forEach((btn) => {
+  const hint = btn.closest(".hint");
+  const setOpen = (open) => {
+    hint.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open));
+  };
+  btn.addEventListener("click", () => {
+    const willOpen = !hint.classList.contains("open");
+    if (willOpen)
+      document.querySelectorAll(".hint.open").forEach((h) => {
+        h.classList.remove("open");
+        h.querySelector(".hint-btn")?.setAttribute("aria-expanded", "false");
+      });
+    setOpen(willOpen);
+  });
+  hint.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      setOpen(false);
+      btn.focus();
+    }
+  });
+  hint.addEventListener("focusout", (e) => {
+    if (!hint.contains(e.relatedTarget)) setOpen(false);
+  });
+});
+document.addEventListener("click", (e) => {
+  if (e.target.closest && e.target.closest(".hint")) return;
+  document.querySelectorAll(".hint.open").forEach((hint) => {
+    hint.classList.remove("open");
+    hint.querySelector(".hint-btn")?.setAttribute("aria-expanded", "false");
+  });
+});
+
 const loadMoreState = new Map();
 
 function renderWithLoadMore(
@@ -64,6 +99,34 @@ const esc = (s) =>
         c
       ],
   );
+// Format waktu baku situs: dd/mm/yyyy hh:mm WIB (Asia/Jakarta, titik dua, tanpa koma)
+const dtfWIB = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const partsWIB = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? null
+    : Object.fromEntries(
+        dtfWIB.formatToParts(d).map((p) => [p.type, p.value]),
+      );
+};
+const fmtDateTime = (iso) => {
+  const p = partsWIB(iso);
+  return p ? `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} WIB` : "";
+};
+// Label sumbu grafik tren: versi pendek dari format baku agar muat di kolom sempit
+const fmtDayMonth = (iso) => {
+  const p = partsWIB(iso);
+  return p ? `${p.day}/${p.month}` : "";
+};
+const fmtHour = (h) => `${String(h).padStart(2, "0")}:00 WIB`;
 const PROVINCE_ID = {
   "Aceh": "Aceh",
   "Bali": "Bali",
@@ -207,11 +270,38 @@ fetch(primary + "?" + Date.now())
     }),
   )
   .then((d) => {
-    const win = d.window || {};
+    // Normalisasi skema sekali di awal: data lama/parsial tidak boleh membatalkan seluruh render
+    d.window ??= {};
+    d.summary ??= {};
+    d.actions ??= {};
+    for (const k of ["create", "modify", "delete"]) d.actions[k] ??= { total: 0 };
+    d.trend ??= {};
+    d.trend.previous ??= {};
+    d.trend.daily ??= [];
+    d.top_contributors ??= [];
+    d.top_provinces ??= [];
+    d.top_tags ??= [];
+    d.top_editors ??= [];
+    d.hashtags ??= [];
+    d.hours_wib ??= [];
+    d.map_points ??= [];
+    d.new_mappers ??= { count: 0, definition_days: 30, list: [] };
+    d.new_mappers.list ??= [];
+    d.new_mappers.definition_days ??= 30;
+    d.discussions ??= { changesets_with_comments: 0, total_comments: 0, list: [] };
+    d.discussions.list ??= [];
+    d.organised_editing ??= [];
+    if (d.forum) d.forum.topics ??= [];
+    if (d.notes) d.notes.opened_list ??= [];
+    if (d.tasking_manager) d.tasking_manager.projects ??= [];
+    if (d.osmose) {
+      d.osmose.top_new ??= [];
+      d.osmose.top_open ??= [];
+    }
+    const winStart = fmtDateTime(d.window.start);
+    const winEnd = fmtDateTime(d.window.end);
     const winText =
-      win.start && win.end
-        ? `Jendela ${new Date(win.start).toLocaleString("id-ID")} – ${new Date(win.end).toLocaleString("id-ID")}`
-        : "Jendela 24 jam terakhir";
+      winStart && winEnd ? `${winStart} – ${winEnd}` : "Jendela 24 jam terakhir";
     $("meta").innerHTML =
       `<span>${esc(winText)}</span>` +
       `<span class="meta-live">diperbarui ${timeAgo(d.generated_at)}</span>`;
@@ -220,28 +310,23 @@ fetch(primary + "?" + Date.now())
         '<div class="banner">Data contoh — data asli muncul setelah GitHub Actions berjalan</div>';
 
     // --- KPI + tren ---------------------------------------------------------
-    const emptyTotals = { total: 0 };
-    const a = d.actions || {
-      create: emptyTotals,
-      modify: emptyTotals,
-      delete: emptyTotals,
-    };
-    const sum = d.summary || {};
-    const prev = (d.trend || {}).previous || {};
-    const nmCount = (d.new_mappers || {}).count;
+    const a = d.actions;
+    const sum = d.summary;
+    const prev = d.trend.previous || {};
+    const nmCount = d.new_mappers.count;
     $("kpis").innerHTML = [
       kpi(fmt(sum.contributors), "kontributor aktif", delta(sum.contributors, prev.contributors)),
       kpi(fmt(sum.changesets), "changeset", delta(sum.changesets, prev.changesets)),
-      kpi(fmt((a.create || {}).total), "dibuat", delta((a.create || {}).total, prev.create)),
-      kpi(fmt((a.modify || {}).total), "diubah", delta((a.modify || {}).total, prev.modify)),
-      kpi(fmt((a.delete || {}).total), "dihapus", delta((a.delete || {}).total, prev.delete)),
+      kpi(fmt(a.create.total), "dibuat", delta(a.create.total, prev.create)),
+      kpi(fmt(a.modify.total), "diubah", delta(a.modify.total, prev.modify)),
+      kpi(fmt(a.delete.total), "dihapus", delta(a.delete.total, prev.delete)),
       kpi(fmt(nmCount), "mapper baru", delta(nmCount, prev.new_mappers)),
       kpi(d.notes ? fmt(d.notes.opened) : "–", "catatan peta baru"),
       kpi(d.forum ? fmt(d.forum.active_topics) : "–", "topik forum aktif"),
     ].join("");
 
     // --- peta ---------------------------------------------------------------
-    if (window.L && Array.isArray(d.map_points) && d.map_points.length) {
+    if (window.L && d.map_points.length) {
       const initialView = { center: [-2.5, 118], zoom: 5 };
       const map = L.map("map", { scrollWheelZoom: false }).setView(
         initialView.center,
@@ -322,14 +407,14 @@ fetch(primary + "?" + Date.now())
     }
 
     // --- aktivitas ----------------------------------------------------------
-    const topContributors = d.top_contributors || [];
+    const topContributors = d.top_contributors;
     const topContributorsMax =
       Math.max(...topContributors.map((x) => x.changes)) || 1;
     renderWithLoadMore("users", topContributors, (r, i) => {
       const userName = esc(r.user);
       return rankedRow({
         rank: i + 1,
-        label: `<a href="${osmUser(r.user)}" target="_blank" rel="noopener" title="${userName}">${userName}</a>`,
+        label: `<a href="${osmUser(r.user)}" target="_blank" rel="noopener" title="${userName}">${userName}</a>${r.new_mapper ? '<span class="tag">baru</span>' : ""}`,
         title: r.user,
         value: `${fmt(r.changes)} <small>· ${r.changesets} cs</small>`,
         width: (r.changes / topContributorsMax) * 100,
@@ -337,7 +422,7 @@ fetch(primary + "?" + Date.now())
       });
     });
 
-    const topProvinces = d.top_provinces || [];
+    const topProvinces = d.top_provinces;
     const topProvincesMax =
       Math.max(...topProvinces.map((x) => x.changes)) || 1;
     renderWithLoadMore("provs", topProvinces, (r, i) => {
@@ -352,52 +437,66 @@ fetch(primary + "?" + Date.now())
       });
     });
 
-    const hrs = Array.isArray(d.hours_wib) ? d.hours_wib : [];
+    const hrs = d.hours_wib;
     const hmax = Math.max(...hrs, 1);
     const busiest = hrs.indexOf(Math.max(...hrs));
     $("hours").innerHTML = hrs.length
       ? `
-    <div class="hours">${hrs.map((v, i) => `<i class="${i === busiest ? "peak" : ""}" title="${String(i).padStart(2, "0")}.00 WIB: ${fmt(v)} perubahan" style="height:${((v / hmax) * 100).toFixed(1)}%"></i>`).join("")}</div>
+    <div class="hours">${hrs.map((v, i) => `<i class="${i === busiest ? "peak" : ""}" title="${fmtHour(i)}: ${fmt(v)} perubahan" style="height:${((v / hmax) * 100).toFixed(1)}%"></i>`).join("")}</div>
     <div class="hours-lbl">${hrs.map((_, i) => `<span>${i % 3 === 0 ? i : ""}</span>`).join("")}</div>
-    <p class="sub hours-note">Paling sibuk sekitar pukul ${String(busiest).padStart(2, "0")}.00 WIB</p>`
+    <p class="sub hours-note">Paling sibuk sekitar pukul ${fmtHour(busiest)}</p>`
       : empty("Belum ada data");
 
-    const t = d.trend || {};
+    const t = d.trend;
 
-    if (t.daily && t.daily.length > 1) {
-      const dmax = Math.max(...t.daily.map((x) => x.changes), 1);
-      const peakIdx = t.daily.reduce(
-        (i, x, idx) => (x.changes > t.daily[i].changes ? idx : i),
-        0,
+    if (t.daily.length > 1) {
+      const segOf = (x) => [
+        { cls: "seg-new", v: x.create ?? 0 },
+        { cls: "seg-mod", v: x.modify ?? 0 },
+        { cls: "seg-del", v: x.delete ?? 0 },
+      ];
+      const dmax = Math.max(
+        ...t.daily.map((x) => segOf(x).reduce((a, s) => a + s.v, 0)),
+        1,
       );
-      $("trend").innerHTML = `<div class="daily">${t.daily
-        .map(
-          (x, i) =>
-            `<div title="${fmt(x.changes)} perubahan, ${fmt(x.contributors)} kontributor"><i class="${i === peakIdx ? "peak" : ""}" style="flex:${(x.changes / dmax).toFixed(3)} 1 0"></i>
-       <small>${new Date(x.time).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</small></div>`,
-        )
-        .join("")}</div>`;
+      $("trend").innerHTML =
+        `<div class="daily">${t.daily
+          .map((x) => {
+            const date = fmtDayMonth(x.time);
+            const title = `${fmtDateTime(x.time)}: ${fmt(x.changes)} perubahan · ${fmt(x.create)} dibuat · ${fmt(x.modify)} diubah · ${fmt(x.delete)} dihapus · ${fmt(x.contributors)} kontributor`;
+            const stack = [...segOf(x)]
+              .reverse()
+              .filter((s) => s.v > 0)
+              .map(
+                (s) =>
+                  `<i class="${s.cls}" style="flex:${(s.v / dmax).toFixed(3)} 1 0"></i>`,
+              )
+              .join("");
+            return `<div class="daily-col" title="${title}"><div class="daily-stack">${stack}</div><small>${date}</small></div>`;
+          })
+          .join("")}</div>` +
+        `<div class="daily-legend"><span><i class="sw seg-new"></i>Dibuat</span><span><i class="sw seg-mod"></i>Diubah</span><span><i class="sw seg-del"></i>Dihapus</span></div>`;
     } else {
       $("trend").innerHTML = empty(
-        `Riwayat mulai dicatat ${t.first_record ? new Date(t.first_record).toLocaleDateString("id-ID") : "hari ini"}. Grafik muncul setelah 2 hari`,
+        `Riwayat mulai dicatat ${t.first_record ? fmtDateTime(t.first_record) : "hari ini"}. Grafik muncul setelah 2 hari`,
       );
     }
 
     bars(
       $("tags"),
-      (d.top_tags || []).slice(0, 10),
+      d.top_tags.slice(0, 10),
       (r) => `<code>${esc(r.tag)}</code>`,
       (r) => r.count,
     );
     bars(
       $("editors"),
-      (d.top_editors || []).slice(0, 8),
+      d.top_editors.slice(0, 8),
       (r) => esc(r.editor),
       (r) => r.changesets,
     );
     bars(
       $("hashtags"),
-      (d.hashtags || []).slice(0, 10),
+      d.hashtags.slice(0, 10),
       (r) =>
         `<a href="${osmchaHashtag(r.tag)}" target="_blank" rel="noopener" title="${esc(r.tag)}"><code>${esc(r.tag)}</code></a>`,
       (r) => r.changesets,
@@ -431,15 +530,15 @@ fetch(primary + "?" + Date.now())
     }
 
     // --- komunitas ----------------------------------------------------------
-    const nm = d.new_mappers || { count: 0, definition_days: 30, list: [] };
-    const nmList = Array.isArray(nm.list) ? nm.list : [];
+    const nm = d.new_mappers;
+    const nmList = nm.list;
     $("nm-sub").textContent =
-      `${fmt(nm.count)} akun yang dibuat dalam ${nm.definition_days ?? 30} hari terakhir mengedit di Indonesia. Kirim pesan sambutan lewat tombol di samping namanya.`;
+      `${fmt(nm.count)} akun yang dibuat dalam ${nm.definition_days} hari terakhir mengedit di Indonesia. Kirim pesan sambutan lewat tombol di samping namanya.`;
     if (nmList.length) {
       renderWithLoadMore("newmappers", nmList, (u, i) => {
         const userName = esc(u.name);
         const meta = [
-          `akun dibuat ${new Date(u.account_created).toLocaleDateString("id-ID")}`,
+          `akun dibuat ${fmtDateTime(u.account_created)}`,
         ];
         const metaPlain = [...meta];
         if (u.changes_24h != null) {
@@ -463,12 +562,8 @@ fetch(primary + "?" + Date.now())
       );
     }
 
-    const ds = d.discussions || {
-      changesets_with_comments: 0,
-      total_comments: 0,
-      list: [],
-    };
-    const dsList = ds.list || [];
+    const ds = d.discussions;
+    const dsList = ds.list;
     const discPrefix = `${bigStat(fmt(ds.changesets_with_comments))}<p class="sub">${fmt(ds.total_comments)} komentar</p>`;
     if (dsList.length) {
       renderWithLoadMore(
@@ -498,7 +593,7 @@ fetch(primary + "?" + Date.now())
       $("forum-sub").innerHTML =
         `Dari <a href="${f.category_url}" target="_blank" rel="noopener">kategori Indonesia</a> dan topik lain yang menyebut Indonesia. ${fmt(f.new_topics)} topik baru.`;
       const forumPrefix = bigStat(fmt(f.active_topics));
-      const topics = f.topics || [];
+      const topics = f.topics;
       if (topics.length) {
         renderWithLoadMore(
           "forum",
@@ -507,7 +602,7 @@ fetch(primary + "?" + Date.now())
             const topicTitle = esc(t.title);
             return infoRow(
               t.posts_count ?? "",
-              `<a href="${t.url}" target="_blank" rel="noopener" title="${topicTitle}">${topicTitle}</a><br><small class="sub">${esc(t.source)} · terakhir oleh ${esc(t.last_poster || "?")} · ${timeAgo(t.last_posted_at)}</small>`,
+              `<a href="${t.url}" target="_blank" rel="noopener" title="${topicTitle}">${topicTitle}</a>${t.new ? '<span class="tag">baru</span>' : ""}<br><small class="sub">${esc(t.source)} · terakhir oleh ${esc(t.last_poster || "?")} · ${timeAgo(t.last_posted_at)}</small>`,
               `<span class="num"><small>${fmt(t.views)} dilihat</small></span>`,
             );
           },
@@ -522,7 +617,7 @@ fetch(primary + "?" + Date.now())
 
     if (d.organised_configured) {
       $("org-section").hidden = false;
-      const orgData = d.organised_editing || [];
+      const orgData = d.organised_editing;
       if (orgData.length) {
         const orgMax = Math.max(...orgData.map((x) => x.changes)) || 1;
         renderWithLoadMore("org", orgData, (r, i) => {
@@ -533,6 +628,7 @@ fetch(primary + "?" + Date.now())
             title: r.team,
             value: `${fmt(r.changes)} <small>· ${r.share}% dari total</small>`,
             width: (r.changes / orgMax) * 100,
+            peak: i === 0,
           });
         });
       } else {
@@ -546,7 +642,7 @@ fetch(primary + "?" + Date.now())
       $("rev-sub").textContent =
         `Ditandai otomatis karena penghapusan besar atau akun baru dengan edit besar. Bukan berarti salah, hanya layak dilihat. ${fmt(rv.no_comment)} changeset tanpa komentar`;
       const reviewPrefix = bigStat(fmt(rv.flagged_count));
-      const flagged = rv.flagged || [];
+      const flagged = rv.flagged ?? [];
       if (flagged.length) {
         renderWithLoadMore(
           "review",
@@ -576,7 +672,7 @@ fetch(primary + "?" + Date.now())
       );
     } else {
       const notesPrefix = `<div class="pair"><div>${bigStat(fmt(no.opened))}<small>dibuka</small></div><div>${bigStat(fmt(no.closed))}<small>diselesaikan</small></div></div>`;
-      const openedList = no.opened_list || [];
+      const openedList = no.opened_list;
       if (openedList.length) {
         renderWithLoadMore(
           "notes",
@@ -603,12 +699,12 @@ fetch(primary + "?" + Date.now())
         "Osmose tidak bisa dihubungi saat pembaruan terakhir",
       );
     } else {
-      const useNew = o.top_new && o.top_new.length;
+      const useNew = o.top_new.length > 0;
       $("osmose-sub").textContent = useNew
-        ? `Bertambah paling banyak sejak ${new Date(o.compared_with).toLocaleString("id-ID")}. Total issue terbuka: ${fmt(o.total_open)}.`
+        ? `Bertambah paling banyak sejak ${fmtDateTime(o.compared_with)}. Total issue terbuka: ${fmt(o.total_open)}.`
         : `Jumlah issue terbuka saat ini (perbandingan 24 jam tersedia setelah situs berjalan sehari). Total: ${fmt(o.total_open)}.`;
       const osmoseData = useNew ? o.top_new : o.top_open;
-      if (osmoseData && osmoseData.length) {
+      if (osmoseData.length) {
         const maxVal = Math.max(
           ...osmoseData.map((r) => (useNew ? r.change_24h : r.count)),
           1,
@@ -621,6 +717,7 @@ fetch(primary + "?" + Date.now())
             title: r.title,
             value: `${fmt(useNew ? r.change_24h : r.count)}${useNew ? ` <small>/ ${fmt(r.count)}</small>` : ""}`,
             width: ((useNew ? r.change_24h : r.count) / maxVal) * 100,
+            peak: i === 0,
           });
         });
       } else {
