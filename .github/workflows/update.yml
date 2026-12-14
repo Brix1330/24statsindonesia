@@ -45,9 +45,11 @@ jobs:
         run: python scripts/build_stats.py
 
       # SITE_URL kosong = otomatis https://<owner>.github.io/<repo>/
+      # GOOGLE_SITE_VERIFICATION kosong = tag verifikasi tidak diterbitkan
       - name: Stamp SEO URLs
         env:
           SITE_URL: ${{ vars.SITE_URL }}
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
         run: python scripts/seo_render.py
 
       - name: Save cache

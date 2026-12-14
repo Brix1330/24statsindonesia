@@ -15,6 +15,9 @@ URL ditentukan dari sumber pertama yang tersedia:
   3. Remote git "origin" saat dijalankan lokal
   4. SITE_URL_DEFAULT di bawah ini
 
+Token Google Search Console diambil dari env GOOGLE_SITE_VERIFICATION
+(repo variable). Kosong = baris meta verifikasi dihapus dari hasil stempel.
+
 File di repo tetap memakai {{SITE_URL}} (placeholder). Hasil stempel
 hanya hidup di artefak Pages; jangan commit salinan yang sudah distempel
 — jalankan "git checkout -- site/index.html site/robots.txt
@@ -23,6 +26,7 @@ site/sitemap.xml" untuk mengembalikan placeholder.
 Hanya memakai pustaka standar Python, tidak perlu pip install.
 """
 
+import html as html_lib
 import json
 import os
 import re
@@ -85,6 +89,20 @@ def main():
     with open(path, encoding="utf-8") as f:
         html = f.read()
     html = html.replace("{{SITE_URL}}", base)
+    verifikasi = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
+    if verifikasi:
+        html = html.replace(
+            "{{GOOGLE_SITE_VERIFICATION}}", html_lib.escape(verifikasi, quote=True)
+        )
+        html = re.sub(
+            r'(<meta[^>]*name="google-site-verification"[^>]*content=")[^"]*(")',
+            rf"\g<1>{html_lib.escape(verifikasi, quote=True)}\g<2>",
+            html,
+        )
+    else:
+        html = re.sub(
+            r'[^\n]*<meta[^>]*name="google-site-verification"[^>]*>\n?', "", html
+        )
     html = re.sub(
         r'(<link[^>]*rel="canonical"[^>]*href=")[^"]*(")', rf"\g<1>{base}\g<2>", html
     )
@@ -121,6 +139,10 @@ def main():
     simpan("sitemap.xml", sitemap)
 
     print(f"URL situs distempel: {base}")
+    if verifikasi:
+        print("Verifikasi Google Search Console distempel")
+    else:
+        print("Verifikasi Google Search Console dilewati (GOOGLE_SITE_VERIFICATION kosong)")
 
 
 if __name__ == "__main__":
