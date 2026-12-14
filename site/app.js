@@ -6,6 +6,11 @@ document.addEventListener("dragstart", (e) => {
 
 if (window.lucide) lucide.createIcons();
 
+document.getElementById("to-top")?.addEventListener("click", () => {
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+});
+
 document.querySelectorAll(".hint-btn").forEach((btn) => {
   const hint = btn.closest(".hint");
   const setOpen = (open) => {

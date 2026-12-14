@@ -953,6 +953,25 @@ footer {
   font-size: var(--text-caption);
   border-top: 1px solid var(--color-border);
   padding-top: var(--space-6);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.footer-text {
+  margin: 0;
+}
+
+.to-top-row {
+  margin-left: auto;
+}
+
+@media (max-width: 600px) {
+  .to-top-row {
+    order: -1;
+    margin-inline: auto;
+  }
 }
 
 footer a {
