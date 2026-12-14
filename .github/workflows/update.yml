@@ -95,7 +95,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         if: env.TELEGRAM_BOT_TOKEN != ''
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         if: env.TELEGRAM_BOT_TOKEN != ''
         with:
           name: data
