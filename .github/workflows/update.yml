@@ -33,7 +33,7 @@ jobs:
           python-version: "3.12"
 
       - name: Restore cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: cache
           key: osmstats-${{ github.run_id }}
@@ -54,7 +54,7 @@ jobs:
 
       - name: Save cache
         if: always()
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: cache
           key: osmstats-${{ github.run_id }}
