@@ -12,6 +12,7 @@ TELEGRAM_HOUR_UTC (bawaan 0 UTC = sekitar 07.00 WIB), kecuali FORCE_TELEGRAM=1.
 
 import html
 import json
+import math
 import os
 import sys
 import urllib.error
@@ -23,40 +24,115 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "site", "data.json")
 
 
+def _is_number(n):
+    return (
+        isinstance(n, (int, float))
+        and not isinstance(n, bool)
+        and (not isinstance(n, float) or math.isfinite(n))
+    )
+
+
+def _is_int(n):
+    return isinstance(n, int) and not isinstance(n, bool)
+
+
 def fmt(n):
-    return f"{n or 0:,}".replace(",", ".")
+    if not _is_number(n):
+        return "–"
+    if isinstance(n, float) and not n.is_integer():
+        int_part, _, frac = f"{n:,f}".partition(".")
+        frac = frac.rstrip("0")
+        if frac:
+            return f"{int_part.replace(',', '.')},{frac}"
+    return f"{int(n):,}".replace(",", ".")
+
+
+def _as_dict(v):
+    return v if isinstance(v, dict) else {}
+
+
+def _as_list(v):
+    return v if isinstance(v, list) else []
+
+
+def site_url():
+    raw = os.environ.get("SITE_URL", "").strip()
+    if raw:
+        return raw
+    owner, _, name = os.environ.get("GITHUB_REPOSITORY", "").partition("/")
+    if owner and name:
+        return f"https://{owner}.github.io/{name}/"
+    return ""
 
 
 def build_message(d, site_url):
-    s, a = d["summary"], d["actions"]
+    if not isinstance(d, dict):
+        d = {}
+    s = _as_dict(d.get("summary"))
+    a = _as_dict(d.get("actions"))
+    create = _as_dict(a.get("create"))
+    modify = _as_dict(a.get("modify"))
+    delete = _as_dict(a.get("delete"))
+    new_mappers = _as_dict(d.get("new_mappers"))
     e = html.escape
     lines = [
         "🤖 <b>Ringkasan otomatis 24 jam OSM Indonesia</b>",
         "",
-        f"👥 {fmt(s['contributors'])} kontributor · {fmt(s['changesets'])} changeset",
-        f"➕ {fmt(a['create']['total'])} dibuat · ✏️ {fmt(a['modify']['total'])} diubah · 🗑 {fmt(a['delete']['total'])} dihapus",
-        f"🌱 {fmt(d['new_mappers']['count'])} new mapper",
     ]
-    if d.get("top_provinces"):
-        top = ", ".join(e(p["province"]) for p in d["top_provinces"][:3])
-        lines.append(f"📍 Provinsi teraktif: {top}")
-    if d.get("top_regencies"):
-        top = ", ".join(e(p["regency"]) for p in d["top_regencies"][:3])
-        lines.append(f"🏙 Kabupaten/kota teraktif: {top}")
-    if d.get("top_contributors"):
-        top = ", ".join(e(u["user"]) for u in d["top_contributors"][:3])
-        lines.append(f"🏅 Kontributor teraktif: {top}")
-    if d.get("notes"):
-        lines.append(f"📝 Catatan peta: {fmt(d['notes']['opened'])} baru, {fmt(d['notes']['closed'])} selesai")
-    if d.get("forum"):
-        lines.append(f"💬 Topik forum aktif: {fmt(d['forum']['active_topics'])}")
-    rv = d.get("review") or {}
-    if rv.get("flagged_count"):
+
+    if _is_number(s.get("contributors")) and _is_number(s.get("changesets")):
+        lines.append(f"👥 {fmt(s.get('contributors'))} kontributor · {fmt(s.get('changesets'))} changeset")
+
+    if _is_number(create.get("total")) and _is_number(modify.get("total")) and _is_number(delete.get("total")):
+        lines.append(f"➕ {fmt(create.get('total'))} dibuat · ✏️ {fmt(modify.get('total'))} diubah · 🗑 {fmt(delete.get('total'))} dihapus")
+
+    new_count = new_mappers.get("count")
+    if _is_number(new_count):
+        lines.append(f"🌱 {fmt(new_count)} new mapper")
+
+    def _top_names(key, field):
+        names = []
+        for item in _as_list(d.get(key)):
+            if len(names) >= 3:
+                break
+            if isinstance(item, dict):
+                val = item.get(field)
+                if isinstance(val, (str, int, float)) and not isinstance(val, bool) and (not isinstance(val, float) or math.isfinite(val)):
+                    text = str(val).strip()
+                    if text:
+                        names.append(e(text))
+        return names
+
+    top = _top_names("top_provinces", "province")
+    if top:
+        lines.append(f"📍 Provinsi teraktif: {', '.join(top)}")
+    top = _top_names("top_regencies", "regency")
+    if top:
+        lines.append(f"🏙 Kabupaten/kota teraktif: {', '.join(top)}")
+    top = _top_names("top_contributors", "user")
+    if top:
+        lines.append(f"🏅 Kontributor teraktif: {', '.join(top)}")
+    notes = _as_dict(d.get("notes"))
+    if _is_number(notes.get("opened")) and _is_number(notes.get("closed")):
+        lines.append(f"📝 Catatan peta: {fmt(notes.get('opened'))} baru, {fmt(notes.get('closed'))} selesai")
+    forum = _as_dict(d.get("forum"))
+    if _is_number(forum.get("active_topics")):
+        lines.append(f"💬 Topik forum aktif: {fmt(forum.get('active_topics'))}")
+    rv = _as_dict(d.get("review"))
+    if _is_int(rv.get("flagged_count")) and rv["flagged_count"] > 0:
         lines.append(f"⚠️ {fmt(rv['flagged_count'])} changeset layak dicek")
-    if d.get("new_mappers", {}).get("count"):
+    if _is_number(new_count) and new_count:
         lines += ["", "Ada mapper baru. Yuk sapa mereka lewat halaman statistik 👇"]
-    lines += ["", f'<a href="{site_url}">Lihat statistik lengkap</a>']
-    return "\n".join(lines)
+    if site_url:
+        lines += ["", f'<a href="{e(site_url, quote=True)}">Lihat statistik lengkap</a>']
+    cleaned = []
+    for line in lines:
+        if not line and cleaned and not cleaned[-1]:
+            continue
+        cleaned.append(line)
+    while cleaned and not cleaned[-1]:
+        cleaned.pop()
+    return "\n".join(cleaned)
 
 
 def main():
@@ -79,13 +155,11 @@ def main():
         print("data.json masih data contoh, lewati.")
         return
 
-    repo = os.environ.get("GITHUB_REPOSITORY", "")
-    owner, _, name = repo.partition("/")
-    site_url = os.environ.get("SITE_URL") or f"https://{owner}.github.io/{name}/"
+    url = site_url()
 
     body = urllib.parse.urlencode({
         "chat_id": chat,
-        "text": build_message(d, site_url),
+        "text": build_message(d, url),
         "parse_mode": "HTML",
         "disable_web_page_preview": "true",
     }).encode()
