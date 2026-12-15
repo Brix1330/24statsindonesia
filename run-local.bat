@@ -10,6 +10,9 @@ setlocal EnableDelayedExpansion
 ::   [3/4] Bangun data (hanya pilihan 1: unduh & proses dari OSM ke site\data.json)
 ::         Pertama kali ~15-30 menit (cache dibangun). Berikutnya jauh lebih cepat.
 ::   [4/4] Jalankan HTTP server di http://127.0.0.1:8000/ (default PORT=8000)
+::         Server di jendela terpisah (diminimalkan); browser dibuka setelah
+::         port terkonfirmasi mendengarkan. Port yang sudah terpakai
+::         dideteksi dulu dan skrip berhenti tanpa membuka browser.
 ::         - Pilihan 1/2: data asli (site\data.json)
 ::         - Pilihan 3: data contoh (site\sample.data.json) -> URL dibuka dengan ?sample=1
 ::         - Mode serve / --server-only: lewati menu & build, sajikan data yg ada
@@ -197,8 +200,37 @@ if "!DATA_MODE!"=="SAMPLE" (
 
 echo.
 echo Server: http://127.0.0.1:!PORT!/
-echo Tekan Ctrl+C untuk berhenti.
+echo Server dijalankan di jendela terpisah ^(diminimalkan^); browser dibuka
+echo setelah port terkonfirmasi mendengarkan.
 echo.
+
+:: Port sudah dipakai program lain? Berhenti tanpa membuka browser ke server
+:: yang salah, dan tanpa mengganggu server yang sedang berjalan itu.
+powershell -NoProfile -Command "if (Test-NetConnection -ComputerName 127.0.0.1 -Port !PORT! -WarningAction SilentlyContinue -InformationLevel Quiet) { exit 0 } else { exit 1 }"
+if errorlevel 1 goto :PORT_BEBAS
+
+echo ERROR: Port !PORT! sudah dipakai program/server lain di mesin ini.
+echo Skrip berhenti tanpa membuka browser dan tanpa mengganggu server itu.
+echo Tutup server lama tersebut, atau jalankan lagi dengan port lain, misalnya:
+echo   set PORT=8001 ^& run-local.bat
+pause
+exit /b 1
+
+:PORT_BEBAS
+start "24statsindonesia server" /min cmd /c "!PYTHON! -u -m http.server !PORT! --bind 127.0.0.1 --directory site"
+
+:: Tunggu sampai server benar-benar mendengarkan, maks 20 detik.
+powershell -NoProfile -Command "$batas=(Get-Date).AddSeconds(20); while ((Get-Date) -lt $batas) { if (Test-NetConnection -ComputerName 127.0.0.1 -Port !PORT! -WarningAction SilentlyContinue -InformationLevel Quiet) { exit 0 }; Start-Sleep -Milliseconds 500 }; exit 1"
+if not errorlevel 1 goto :SERVER_SIAP
+
+echo ERROR: Server tidak mulai mendengarkan di port !PORT! dalam 20 detik.
+echo Cek jendela server ^"24statsindonesia server^" untuk pesan error-nya.
+echo Browser tidak dibuka.
+pause
+exit /b 1
+
+:SERVER_SIAP
+echo Server terkonfirmasi mendengarkan di http://127.0.0.1:!PORT!/
 
 :: Buka browser dengan flag sample jika perlu
 if "!SAMPLE_FLAG!"=="1" (
@@ -207,13 +239,12 @@ if "!SAMPLE_FLAG!"=="1" (
     start "" "http://127.0.0.1:!PORT!/"
 )
 
-:: Jalankan server foreground (Ctrl+C untuk stop)
-!PYTHON! -u -m http.server !PORT! --bind 127.0.0.1 --directory site
-
 echo.
-echo ============================================================
-echo Server dihentikan.
-echo ============================================================
+echo Browser dibuka. Server tetap berjalan di jendela terpisah
+echo ^"24statsindonesia server^" ^(diminimalkan^).
+echo Tekan tombol apa saja untuk menutup jendela ini; server tetap berjalan.
+echo Untuk berhenti sepenuhnya, tutup juga jendela server terpisahnya.
+echo.
 echo Data asli ^(jika dibangun^): site\data.json
 echo Data contoh ^(tidak terubah^): site\sample.data.json
 echo Cache diff per jam: cache\hours\
