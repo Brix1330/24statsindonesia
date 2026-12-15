@@ -713,7 +713,7 @@ fetchJSON(primary + "?" + Date.now()).catch((e) => {
           const idStr = String(id ?? "");
           const idText = `#${esc(idStr)}`;
           const csPart = /^[0-9]+$/.test(idStr)
-            ? extLink(osmCs(idStr), idText)
+            ? extLink(osmCs(idStr), idText, { tabIndex: -1 })
             : idText;
           return `<li>${csPart} · ${esc(user)} · ${fmt(n)} perubahan</li>`;
         })

@@ -177,7 +177,7 @@ body {
   top: var(--space-3);
 }
 
-#stats:focus {
+#stats:focus-visible {
   outline: var(--focus-width) solid var(--color-primary-deep);
   outline-offset: calc(var(--focus-offset) * 2);
 }
@@ -207,16 +207,6 @@ body {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
-}
-
-#map-list:focus-within {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: var(--space-2) 0;
-  overflow: visible;
-  clip-path: none;
-  white-space: normal;
 }
 
 header {
