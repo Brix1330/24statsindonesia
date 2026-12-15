@@ -26,7 +26,7 @@ DATA = os.path.join(ROOT, "site", "data.json")
 
 def _is_number(n):
     return (
-        isinstance(n, (int, float))
+        isinstance(n, int | float)
         and not isinstance(n, bool)
         and (not isinstance(n, float) or math.isfinite(n))
     )
@@ -106,7 +106,7 @@ def build_message(d, site_url):
             if isinstance(item, dict):
                 val = item.get(field)
                 if (
-                    isinstance(val, (str, int, float))
+                    isinstance(val, str | int | float)
                     and not isinstance(val, bool)
                     and (not isinstance(val, float) or math.isfinite(val))
                 ):

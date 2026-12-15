@@ -24,14 +24,22 @@ import urllib.error
 import urllib.request
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from unittest import mock
 
-# Helper bersama dari suite regresi (sys.path sudah ditangani di sana).
-sys.path.insert(0, ".")
-import build_stats as bs
-import check_output as co
+# Import modul produksi dari scripts/ tanpa memasang paket apa pun.
 
-from tests.test_regression import (
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "scripts"
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import build_stats as bs  # noqa: E402
+import check_output as co  # noqa: E402
+
+from tests.test_regression import (  # noqa: E402
     _freeze_sleep,
     _FrozenBuildStats,
     _gz,
@@ -192,6 +200,31 @@ class TestHttpGet(_FrozenBuildStats):
         with mock.patch.object(bs.urllib.request, "urlopen", side_effect=short_open):
             with self.assertRaises(http.client.IncompleteRead):
                 _quiet(bs.http_get, "https://contoh.test/besar2")
+
+    def test_max_bytes_rejected_without_retry(self):
+        # Body melebihi max_bytes -> ValueError langsung, tanpa retry.
+        calls = {"n": 0}
+
+        def fake_open(req, timeout=None, **kw):
+            calls["n"] += 1
+            return _FakeResponse(b"x" * 100)
+
+        with mock.patch.object(bs.urllib.request, "urlopen", side_effect=fake_open):
+            with self.assertRaises(ValueError):
+                _quiet(bs.http_get, "https://contoh.test/oversize", max_bytes=10)
+        self.assertEqual(calls["n"], 1)
+
+    def test_max_bytes_forwarded_via_get_json(self):
+        seen = {}
+
+        def fake_http_get(url, **kw):
+            seen.update(kw)
+            return b'{"a": 3}'
+
+        with mock.patch.object(bs, "http_get", side_effect=fake_http_get):
+            out = bs.get_json("https://contoh.test/j4", max_bytes=99)
+        self.assertEqual(out, {"a": 3})
+        self.assertEqual(seen, {"max_bytes": 99})
 
 
 class TestGetJson(_FrozenBuildStats):

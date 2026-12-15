@@ -443,7 +443,11 @@ class TestBoundaries(unittest.TestCase):
             path = str(Path(td) / "provinces.geojson")
             with (
                 mock.patch.object(
-                    bs, "get_json", return_value={"gjDownloadURL": "http://x/g.json"}
+                    bs,
+                    "get_json",
+                    return_value={
+                        "gjDownloadURL": "https://www.geoboundaries.org/g.json"
+                    },
                 ),
                 mock.patch.object(bs, "http_get", return_value=payload),
             ):
@@ -467,7 +471,11 @@ class TestBoundaries(unittest.TestCase):
             path = str(Path(td) / "provinces.geojson")
             with (
                 mock.patch.object(
-                    bs, "get_json", return_value={"gjDownloadURL": "http://x/g.json"}
+                    bs,
+                    "get_json",
+                    return_value={
+                        "gjDownloadURL": "https://www.geoboundaries.org/g.json"
+                    },
                 ),
                 mock.patch.object(bs, "http_get", return_value=payload),
             ):
@@ -478,6 +486,27 @@ class TestBoundaries(unittest.TestCase):
                 "Unduhan batas provinsi tidak berisi region valid",
             )
             self.assertFalse(Path(path).exists())
+
+    def test_download_url_outside_allowlist_raises_and_no_fetch(self):
+        # URL dari metadata geoBoundaries hanya boleh https di host allowlist.
+        for bad_url in (
+            "http://x/g.json",
+            "https://jahat.example/g.json",
+            "file:///etc/passwd",
+        ):
+            with tempfile.TemporaryDirectory() as td:
+                path = str(Path(td) / "provinces.geojson")
+                with (
+                    mock.patch.object(
+                        bs, "get_json", return_value={"gjDownloadURL": bad_url}
+                    ),
+                    mock.patch.object(bs, "http_get") as fetch,
+                ):
+                    with self.assertRaises(RuntimeError) as ctx:
+                        _quiet(bs.load_boundaries, path, "http://api", "provinsi")
+                self.assertIn("di luar allowlist", str(ctx.exception))
+                fetch.assert_not_called()
+                self.assertFalse(Path(path).exists())
 
 
 # ---------------------------------------------------------------------------

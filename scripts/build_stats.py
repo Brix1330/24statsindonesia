@@ -115,7 +115,7 @@ NET_ERRORS = (
 )
 
 
-def http_get(url, timeout=120, retries=3):
+def http_get(url, timeout=120, retries=3, max_bytes=None):
     last = None
     for attempt in range(1, retries + 1):
         try:
@@ -123,6 +123,10 @@ def http_get(url, timeout=120, retries=3):
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 cl = r.headers.get("Content-Length")
                 total = int(cl) if cl and cl.isdigit() else None
+                if max_bytes is not None and total is not None and total > max_bytes:
+                    raise ValueError(
+                        f"Respons {url} melebihi batas ukuran ({total} > {max_bytes} byte)"
+                    )
                 if total and total >= 1_000_000:
                     chunk_size = 256 * 1024
                     next_pct = 10
@@ -134,6 +138,10 @@ def http_get(url, timeout=120, retries=3):
                             break
                         buf.write(chunk)
                         downloaded += len(chunk)
+                        if max_bytes is not None and downloaded > max_bytes:
+                            raise ValueError(
+                                f"Respons {url} melebihi batas ukuran ({downloaded} > {max_bytes} byte)"
+                            )
                         pct = (downloaded * 100) // total
                         if pct >= next_pct:
                             print(
@@ -147,10 +155,19 @@ def http_get(url, timeout=120, retries=3):
                         raise http.client.IncompleteRead(data, total - len(data))
                     return data
                 else:
-                    data = r.read()
+                    if max_bytes is not None:
+                        data = r.read(max_bytes + 1)
+                        if len(data) > max_bytes:
+                            raise ValueError(
+                                f"Respons {url} melebihi batas ukuran (>{max_bytes} byte)"
+                            )
+                    else:
+                        data = r.read()
                     if total is not None and len(data) != total:
                         raise http.client.IncompleteRead(data, total - len(data))
                     return data
+        except ValueError:
+            raise
         except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
             last = e
             print(f"  ! {url} percobaan {attempt}: {e}", file=sys.stderr)
@@ -272,14 +289,14 @@ def load_boundaries(path, api_url, label):
                         if not isinstance(ring, list) or not ring:
                             raise ValueError("struktur ring tidak valid atau kosong")
                         for point in ring:
-                            if not isinstance(point, (list, tuple)) or len(point) < 2:
+                            if not isinstance(point, list | tuple) or len(point) < 2:
                                 raise ValueError("titik koordinat tidak valid")
                             lon, lat = point[0], point[1]
                             if (
                                 type(lon) is bool
                                 or type(lat) is bool
-                                or not isinstance(lon, (int, float))
-                                or not isinstance(lat, (int, float))
+                                or not isinstance(lon, int | float)
+                                or not isinstance(lat, int | float)
                             ):
                                 raise ValueError("koordinat bukan angka")
                             if not math.isfinite(lon) or not math.isfinite(lat):
@@ -330,7 +347,12 @@ def load_boundaries(path, api_url, label):
             raise RuntimeError(
                 f"URL unduhan batas {label} tidak ditemukan di metadata geoBoundaries"
             )
-        data = http_get(url, timeout=300)
+        parsed = urllib.parse.urlparse(str(url))
+        if parsed.scheme != "https" or parsed.hostname != "www.geoboundaries.org":
+            raise RuntimeError(
+                f"URL unduhan batas {label} di luar allowlist geoBoundaries: {url!r}"
+            )
+        data = http_get(url, timeout=300, max_bytes=50 * 1024 * 1024)
         # Validasi dulu sebelum masuk cache: respons tak valid tidak meracuni cache
         gj = json.loads(data.decode("utf-8"))
         if (
@@ -1361,7 +1383,7 @@ def fetch_notes(provinces, regencies=None):
                 skipped_notes += 1
                 continue
             coords = geom.get("coordinates")
-            if not isinstance(coords, (list, tuple)) or len(coords) < 2:
+            if not isinstance(coords, list | tuple) or len(coords) < 2:
                 skipped_notes += 1
                 continue
             lon, lat = coords[0], coords[1]
