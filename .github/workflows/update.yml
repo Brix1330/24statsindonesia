@@ -43,7 +43,7 @@ jobs:
 
       # Uji JS memakai node:test bawaan (tanpa dependensi)
       - name: Uji JS
-        run: node --test tests-js/
+        run: node --test "tests-js/*.test.js"
 
       - name: Restore cache
         uses: actions/cache/restore@v6
