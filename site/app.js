@@ -1331,7 +1331,8 @@ fetchJSON(primary + "?" + Date.now()).catch((e) => {
               const t = timeAgo(v);
               return t ? ` ${t}` : "";
             };
-            let sub = `${esc(n.by)} · ${esc(provID(n.province))} · `;
+            const place = n.regency ? esc(n.regency) : esc(provID(n.province));
+            let sub = `${esc(n.by)} · ${place} · `;
             if (!openedIds.has(n.id)) {
               sub += `diselesaikan oleh ${esc(n.closed_by || "anonim")}${ago(n.closed_at || n.time)}`;
             } else if (n.closed) {

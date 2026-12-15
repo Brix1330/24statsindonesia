@@ -444,9 +444,11 @@ test("wiring: provinsi memakai esc(provID(r.province))", () => {
   assert.equal(countOf("esc(provID(r.province))"), 1);
 });
 
-test("wiring: kabupaten memakai esc(r.regency)", () => {
+test("wiring: kabupaten memakai esc(r.regency), notes memakai esc(n.regency)", () => {
   assert.ok(lineWith("label: esc(r.regency)").includes("esc(r.regency)"));
   assert.equal(countOf("esc(r.regency)"), 1);
+  assert.ok(lineWith("esc(n.regency)").includes("esc(n.regency)"));
+  assert.equal(countOf("esc(n.regency)"), 1);
 });
 
 test("wiring: tag dan hashtag memakai esc(r.tag) di kedua sink", () => {
@@ -550,7 +552,8 @@ test("wiring: helper inti tetap me-esc — tag(), extLink(), rankedRow title, in
 test("wiring: total kemunculan esc( tidak kurang dari pin renderer", () => {
   // Jaring pengaman agregat: penghapusan esc() di sink mana pun yang tidak
   // tercakup daftar per-field di atas tetap menurunkan jumlah total.
-  // Nilai saat ini 41 (termasuk definisi helper). Turunkan pin ini hanya
+  // Nilai saat ini 42 (termasuk definisi helper; +1 untuk esc(n.regency)
+  // pada catatan peta). Turunkan pin ini hanya
   // bersamaan dengan perubahan render yang disengaja dan terverifikasi.
-  assert.ok(countOf("esc(") >= 41, `total esc( adalah ${countOf("esc(")}, di bawah pin 41`);
+  assert.ok(countOf("esc(") >= 42, `total esc( adalah ${countOf("esc(")}, di bawah pin 42`);
 });

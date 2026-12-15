@@ -561,7 +561,7 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
             "fetch_osmose": _fixture_osmose,
             "fetch_forum": lambda: {"active_topics": 2, "new_topics": 1,
                                     "topics": [{"id": 1, "title": "topik"}]},
-            "fetch_notes": lambda provinces: {"opened": 1, "closed": 0,
+            "fetch_notes": lambda provinces, regencies=None: {"opened": 1, "closed": 0,
                                              "opened_list": [], "closed_list": []},
             "fetch_tasking_manager": lambda: {"active_24h": 1, "projects": []},
             "load_hour_summaries": _fixture_summaries,

@@ -1114,12 +1114,14 @@ def fetch_forum():
 # 6. Catatan peta (OSM Notes)
 # ---------------------------------------------------------------------------
 
-def fetch_notes(provinces):
+def fetch_notes(provinces, regencies=None):
     """Catatan yang dibuka atau ditutup dalam 24 jam terakhir.
 
     API membatasi luas kotak (25 derajat persegi), jadi wilayah Indonesia
     dipecah menjadi kotak 5 x 5 derajat. Kotak yang tidak menyentuh provinsi
-    mana pun dilewati.
+    mana pun dilewati. Kabupaten/kota (ADM2) bila tersedia dicatat sebagai
+    ``regency`` untuk ditampilkan; provinsi tetap dicatat sebagai cadangan
+    bila titik catatan jatuh di luar poligon ADM2 tersederhanakan.
     """
     minx, miny, maxx, maxy = INDONESIA_BBOX
     notes = {}
@@ -1186,6 +1188,7 @@ def fetch_notes(provinces):
             prov = region_of(lon, lat, provinces)
             if not prov:
                 continue
+            reg = region_of(lon, lat, regencies) if regencies else None
             comments = p.get("comments") or []
             if not isinstance(comments, list):
                 comments = []
@@ -1206,6 +1209,7 @@ def fetch_notes(provinces):
                 "id": p["id"],
                 "url": f"https://www.openstreetmap.org/note/{p['id']}",
                 "province": prov,
+                "regency": regency_label(reg) if reg else None,
                 "lat": round(lat, 5), "lon": round(lon, 5),
                 "text": text_val[:160],
                 "by": first.get("user") or "anonim",
@@ -1503,7 +1507,7 @@ def main():
     forum = _opsional("Forum OSM", fetch_forum)
 
     print("6. Catatan peta ...")
-    notes = _opsional("Notes", lambda: fetch_notes(provinces))
+    notes = _opsional("Notes", lambda: fetch_notes(provinces, regencies))
 
     print("7. Tasking Manager ...")
     tasking = _opsional("Tasking Manager", fetch_tasking_manager)

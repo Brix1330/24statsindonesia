@@ -745,6 +745,33 @@ class TestFetchNotes(_FrozenBuildStats):
             with self.assertRaises(RuntimeError):
                 _quiet(bs.fetch_notes, [self.prov])
 
+    def test_regency_labelled_and_province_fallback(self):
+        # ADM2 tersedia: titik di dalamnya -> regency berlabel Kab./Kota,
+        # provinsi tetap dicatat. Titik di provinsi tetapi di luar ADM2
+        # (atau regencies=None) -> regency None, provinsi jadi cadangan.
+        kab = _square_province(name="Uji Barat", lo_lon=100.0, lo_lat=-5.0,
+                               hi_lon=100.6, hi_lat=-4.4)
+        kota = _square_province(name="Kota Uji Timur", lo_lon=100.7, lo_lat=-5.0,
+                                hi_lon=101.0, hi_lat=-4.7)
+        created_in = "2026-12-15T09:00:00Z"
+        features = [
+            _note_feature(21, (100.3, -4.8), created_in),                    # Kab. Uji Barat
+            _note_feature(22, (100.85, -4.85), created_in),                  # Kota Uji Timur
+            _note_feature(23, (100.65, -4.55), created_in),                  # di luar ADM2
+        ]
+        with mock.patch.object(bs, "get_json", return_value={"features": features}):
+            out = _quiet(bs.fetch_notes, [self.prov], [kab, kota])
+        by_id = {r["id"]: r for r in out["opened_list"]}
+        self.assertEqual(by_id[21]["regency"], "Kab. Uji Barat")
+        self.assertEqual(by_id[21]["province"], "Provinsi Uji")
+        self.assertEqual(by_id[22]["regency"], "Kota Uji Timur")
+        self.assertIsNone(by_id[23]["regency"])
+        self.assertEqual(by_id[23]["province"], "Provinsi Uji")
+        # Tanpa ADM2: regency selalu None (JS jatuh ke provinsi).
+        with mock.patch.object(bs, "get_json", return_value={"features": features}):
+            out2 = _quiet(bs.fetch_notes, [self.prov])
+        self.assertTrue(all(r["regency"] is None for r in out2["opened_list"]))
+
     def test_no_touching_tile_no_calls(self):
         # Provinsi di luar kotak Indonesia: tak ada tile tersentuh -> nol
         # panggilan jaringan, hasil kosong.
