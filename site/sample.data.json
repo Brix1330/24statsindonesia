@@ -8,7 +8,8 @@
     "summary": {
         "changesets": 420,
         "contributors": 180,
-        "changes": 52000
+        "changes": 52000,
+        "changesets_without_diff": 0
     },
     "trend": {
         "previous": {
@@ -224,8 +225,8 @@
         "compared_with": "2026-12-12T16:25:56Z",
         "top_open": [
             {
-                "item": "1170",
-                "class": "11701",
+                "item": 1170,
+                "class": 11701,
                 "title": "Highway intersecting building",
                 "menu": "Highway",
                 "level": "major",
@@ -233,8 +234,8 @@
                 "change_24h": 340
             },
             {
-                "item": "1173",
-                "class": "117301",
+                "item": 1173,
+                "class": 117301,
                 "title": "Almost junction",
                 "menu": "Highway",
                 "level": "major",
@@ -242,8 +243,8 @@
                 "change_24h": 210
             },
             {
-                "item": "5050",
-                "class": "50502",
+                "item": 5050,
+                "class": 50502,
                 "title": "Overlapping buildings",
                 "menu": "Building",
                 "level": "minor",
@@ -251,8 +252,8 @@
                 "change_24h": -120
             },
             {
-                "item": "5191",
-                "class": "519101",
+                "item": 5191,
+                "class": 519101,
                 "title": "Building inside building",
                 "menu": "Building",
                 "level": "minor",
@@ -260,8 +261,8 @@
                 "change_24h": 150
             },
             {
-                "item": "1174",
-                "class": "117401",
+                "item": 1174,
+                "class": 117401,
                 "title": "Crossing highway and building",
                 "menu": "Highway",
                 "level": "major",
@@ -269,8 +270,8 @@
                 "change_24h": 85
             },
             {
-                "item": "3030",
-                "class": "303001",
+                "item": 3030,
+                "class": 303001,
                 "title": "Typo in tag",
                 "menu": "Tag",
                 "level": "normal",
@@ -278,8 +279,8 @@
                 "change_24h": -40
             },
             {
-                "item": "7020",
-                "class": "702001",
+                "item": 7020,
+                "class": 702001,
                 "title": "Missing name",
                 "menu": "Tag",
                 "level": "normal",
@@ -287,8 +288,8 @@
                 "change_24h": 62
             },
             {
-                "item": "4090",
-                "class": "409001",
+                "item": 4090,
+                "class": 409001,
                 "title": "Antialiasing of polygon",
                 "menu": "Geometry",
                 "level": "minor",
@@ -298,8 +299,8 @@
         ],
         "top_new": [
             {
-                "item": "1170",
-                "class": "11701",
+                "item": 1170,
+                "class": 11701,
                 "title": "Highway intersecting building",
                 "menu": "Highway",
                 "level": "major",
@@ -307,8 +308,8 @@
                 "change_24h": 340
             },
             {
-                "item": "1173",
-                "class": "117301",
+                "item": 1173,
+                "class": 117301,
                 "title": "Almost junction",
                 "menu": "Highway",
                 "level": "major",
@@ -316,8 +317,8 @@
                 "change_24h": 210
             },
             {
-                "item": "5191",
-                "class": "519101",
+                "item": 5191,
+                "class": 519101,
                 "title": "Building inside building",
                 "menu": "Building",
                 "level": "minor",
@@ -325,8 +326,8 @@
                 "change_24h": 150
             },
             {
-                "item": "1174",
-                "class": "117401",
+                "item": 1174,
+                "class": 117401,
                 "title": "Crossing highway and building",
                 "menu": "Highway",
                 "level": "major",
@@ -334,8 +335,8 @@
                 "change_24h": 85
             },
             {
-                "item": "7020",
-                "class": "702001",
+                "item": 7020,
+                "class": 702001,
                 "title": "Missing name",
                 "menu": "Tag",
                 "level": "normal",
@@ -343,7 +344,8 @@
                 "change_24h": 62
             }
         ],
-        "total_open": 124800
+        "total_open": 124800,
+        "has_baseline": true
     },
     "actions": {
         "create": {
@@ -1207,7 +1209,8 @@
                 "lon": 107.6191,
                 "text": "catatan_1",
                 "by": "user_2",
-                "time": "2026-12-13T16:00:56Z"
+                "time": "2026-12-13T16:00:56Z",
+                "closed": false
             },
             {
                 "id": 4200012,
@@ -1217,7 +1220,8 @@
                 "lon": 106.8456,
                 "text": "catatan_2",
                 "by": "user_5",
-                "time": "2026-12-13T14:45:56Z"
+                "time": "2026-12-13T14:45:56Z",
+                "closed": false
             },
             {
                 "id": 4200013,
@@ -1227,7 +1231,8 @@
                 "lon": 112.7508,
                 "text": "catatan_3",
                 "by": "anonim",
-                "time": "2026-12-13T13:10:56Z"
+                "time": "2026-12-13T13:10:56Z",
+                "closed": false
             },
             {
                 "id": 4200014,
@@ -1237,7 +1242,8 @@
                 "lon": 110.4167,
                 "text": "catatan_4",
                 "by": "user_3",
-                "time": "2026-12-13T10:55:56Z"
+                "time": "2026-12-13T10:55:56Z",
+                "closed": false
             },
             {
                 "id": 4200015,
@@ -1247,7 +1253,8 @@
                 "lon": 119.4327,
                 "text": "catatan_5",
                 "by": "user_7",
-                "time": "2026-12-13T09:05:56Z"
+                "time": "2026-12-13T09:05:56Z",
+                "closed": false
             },
             {
                 "id": 4200016,
@@ -1257,7 +1264,8 @@
                 "lon": 115.2126,
                 "text": "catatan_6",
                 "by": "anonim",
-                "time": "2026-12-13T07:20:56Z"
+                "time": "2026-12-13T07:20:56Z",
+                "closed": false
             },
             {
                 "id": 4200017,
@@ -1267,7 +1275,8 @@
                 "lon": 98.6722,
                 "text": "catatan_7",
                 "by": "user_9",
-                "time": "2026-12-13T04:40:56Z"
+                "time": "2026-12-13T04:40:56Z",
+                "closed": false
             },
             {
                 "id": 4200018,
@@ -1277,7 +1286,8 @@
                 "lon": 106.6318,
                 "text": "catatan_8",
                 "by": "user_1",
-                "time": "2026-12-13T02:15:56Z"
+                "time": "2026-12-13T02:15:56Z",
+                "closed": false
             },
             {
                 "id": 4200019,
@@ -1287,7 +1297,8 @@
                 "lon": 110.3695,
                 "text": "catatan_9",
                 "by": "anonim",
-                "time": "2026-12-12T23:50:56Z"
+                "time": "2026-12-12T23:50:56Z",
+                "closed": false
             },
             {
                 "id": 4200020,
@@ -1297,7 +1308,8 @@
                 "lon": 95.323,
                 "text": "catatan_10",
                 "by": "user_10",
-                "time": "2026-12-12T20:35:56Z"
+                "time": "2026-12-12T20:35:56Z",
+                "closed": false
             },
             {
                 "id": 4200021,
@@ -1307,7 +1319,8 @@
                 "lon": 106.806,
                 "text": "catatan_11",
                 "by": "user_6",
-                "time": "2026-12-12T18:10:56Z"
+                "time": "2026-12-12T18:10:56Z",
+                "closed": false
             }
         ],
         "closed_list": [

@@ -1,3 +1,4 @@
+if (typeof document !== "undefined") {
 document.addEventListener("dragstart", (e) => {
   if (e.target.closest && e.target.closest("button, .btn, [role='button']")) {
     e.preventDefault();
@@ -13,6 +14,11 @@ document.getElementById("to-top")?.addEventListener("click", () => {
 
 document.querySelectorAll(".hint-btn").forEach((btn) => {
   const hint = btn.closest(".hint");
+  const panel = hint?.querySelector(".hint-panel");
+  if (panel) {
+    if (panel.id) btn.setAttribute("aria-describedby", panel.id);
+    // Tanpa aria-live: asosiasi describedby yang mengumumkan isi hint saat tombol difokus
+  }
   const setOpen = (open) => {
     hint.classList.toggle("open", open);
     btn.setAttribute("aria-expanded", String(open));
@@ -43,8 +49,13 @@ document.addEventListener("click", (e) => {
     hint.querySelector(".hint-btn")?.setAttribute("aria-expanded", "false");
   });
 });
+}
 
 const loadMoreState = new Map();
+// Kartu yang belum diperluas dan entriannya melebihi batas awal dicatat di sini;
+// jumlah baris tampilnya dihitung ulang mengikuti tinggi kartu di sampingnya.
+const loadMoreRegistry = new Map();
+let loadMoreFitQueued = false;
 
 function renderWithLoadMore(
   containerId,
@@ -52,10 +63,12 @@ function renderWithLoadMore(
   renderFn,
   limit = 10,
   prefixHTML = "",
+  expandedOverride,
 ) {
   const el = document.getElementById(containerId);
   if (!el) return;
   if (!items || !items.length) {
+    loadMoreRegistry.delete(containerId);
     // Ganti teks placeholder di HTML (untuk crawler tanpa JS) dengan keadaan kosong asli
     el.innerHTML = prefixHTML || empty("Belum ada data");
     return;
@@ -63,30 +76,69 @@ function renderWithLoadMore(
 
   const state = loadMoreState.get(containerId) || { expanded: false };
   loadMoreState.set(containerId, state);
+  const expanded = expandedOverride ?? state.expanded;
 
-  const toShow = state.expanded ? items : items.slice(0, limit);
+  let reg = loadMoreRegistry.get(containerId);
+  if (!expanded && items.length > Math.max(5, limit)) {
+    reg ||= { count: limit };
+    reg.items = items;
+    reg.renderFn = renderFn;
+    reg.limit = limit;
+    reg.prefixHTML = prefixHTML;
+    loadMoreRegistry.set(containerId, reg);
+  } else {
+    loadMoreRegistry.delete(containerId);
+    reg = null;
+  }
+
+  const collapsedCount = expanded
+    ? items.length
+    : Math.min(items.length, reg?.count ?? limit);
+  const toShow = items.slice(0, collapsedCount);
   const rowsHTML = toShow.map((item, i) => renderFn(item, i)).join("");
   el.innerHTML = prefixHTML + rowsHTML;
 
-  if (items.length > limit) {
+  if (expanded || items.length > collapsedCount) {
     const wrap = document.createElement("div");
     wrap.className = "load-more-wrap";
     const btn = document.createElement("button");
     btn.className = "btn load-more-btn";
     btn.draggable = false;
-    btn.setAttribute("aria-expanded", state.expanded);
-    const iconName = state.expanded ? "chevron-up" : "chevron-down";
-    const label = state.expanded ? "Muat lebih sedikit" : "Muat lebih banyak";
+    btn.dataset.loadMoreId = containerId;
+    btn.setAttribute("aria-expanded", String(expanded));
+    const iconName = expanded ? "chevron-up" : "chevron-down";
+    const label = expanded ? "Muat lebih sedikit" : "Muat lebih banyak";
     btn.innerHTML = `${icon(iconName)}${label}`;
     btn.addEventListener("click", () => {
-      state.expanded = !state.expanded;
-      renderWithLoadMore(containerId, items, renderFn, limit, prefixHTML);
-      if (!state.expanded) {
+      const prevExpanded = state.expanded;
+      const nextExpanded = !prevExpanded;
+      const savedNodes = el.childNodes ? [...el.childNodes] : null;
+      try {
+        renderWithLoadMore(
+          containerId,
+          items,
+          renderFn,
+          limit,
+          prefixHTML,
+          nextExpanded,
+        );
+      } catch (e) {
+        state.expanded = prevExpanded;
+        if (savedNodes && typeof el.replaceChildren === "function")
+          el.replaceChildren(...savedNodes);
+        console.error(e);
+        return;
+      }
+      state.expanded = nextExpanded;
+      if (!nextExpanded) {
         const section = el.closest("section");
         if (section) {
           section.scrollIntoView({ behavior: "auto", block: "start" });
         }
+        queueLoadMoreFit();
       }
+      const newBtn = el.querySelector(".load-more-btn");
+      if (newBtn) newBtn.focus({ preventScroll: true });
     });
     wrap.appendChild(btn);
     el.appendChild(wrap);
@@ -95,7 +147,156 @@ function renderWithLoadMore(
   if (window.lucide) lucide.createIcons();
 }
 
+// Ukuran kartu dari rect: chrome di atas baris pertama (border, padding,
+// kepala kartu, prefix), rentang baris, slot tombol, dan chrome bawah
+// (padding/margin bawah) = sisa tinggi kartu. Rect menutup margin yang
+// luput dari offsetHeight; bottomChrome di-clamp >= 0 karena kartu yang
+// direnggangkan grid punya ruang sisa di bawah isinya.
+function loadMoreChrome(el) {
+  const section = el.closest("section");
+  if (!section) return null;
+  const rows = [...el.querySelectorAll(":scope > .row")];
+  if (!rows.length) return null;
+  const sRect = section.getBoundingClientRect();
+  const first = rows[0].getBoundingClientRect();
+  const last = rows[rows.length - 1].getBoundingClientRect();
+  const wrap = el.querySelector(":scope > .load-more-wrap");
+  const wrapH = wrap ? wrap.getBoundingClientRect().height : 0;
+  const topChrome = first.top - sRect.top;
+  const rowsH = last.bottom - first.top;
+  return {
+    section,
+    naturalH: sRect.height,
+    topChrome,
+    bottomChrome: Math.max(0, sRect.height - topChrome - rowsH - wrapH),
+    rowsH,
+    rowCount: rows.length,
+    slotH: wrapH,
+    btnShown: Boolean(wrap),
+  };
+}
+
+// Jumlah baris yang muat: selisih tinggi target (kartu tetangga tertinggi)
+// dengan chrome sendiri (atas + slot + bawah) dibagi tinggi baris rata-rata.
+// Minimum 5 — bila tetangga lebih rendah dari itu, tetap 5. Maksimum semua entri.
+function loadMoreFitCount(chrome, targetH, total) {
+  if (!(chrome.rowCount > 0) || !(chrome.rowsH > 0)) return null;
+  const avg = chrome.rowsH / chrome.rowCount;
+  const room = targetH - chrome.topChrome - chrome.slotH - chrome.bottomChrome;
+  if (!(room > 0)) return 5;
+  const fit = Math.floor(room / avg);
+  return Math.max(5, Math.min(total, fit));
+}
+
+function applyLoadMoreFit() {
+  if (!loadMoreRegistry.size) return;
+  // Kelompokkan kartu terdaftar menurut baris grid-nya (offsetTop yang sama).
+  const groups = new Map();
+  const entries = [...loadMoreRegistry]
+    .map(([id, reg]) => {
+      const el = document.getElementById(id);
+      if (!el || !(reg.items?.length > Math.max(5, reg.limit))) return null;
+      const chrome = loadMoreChrome(el);
+      if (!chrome) return null;
+      return { id, el, reg, chrome };
+    })
+    .filter(Boolean);
+  for (const e of entries) {
+    const parent = e.chrome.section.parentElement;
+    if (!parent) continue;
+    const key = `${parent.className}|${e.chrome.section.offsetTop}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(e);
+  }
+  for (const group of groups.values()) {
+    const parent = group[0].chrome.section.parentElement;
+    // Tinggi isi asli tiap kartu di baris: grid merenggangkan semua kartu
+    // setinggi barisnya, jadi offsetHeight bukan ukuran isi. Turunkan
+    // sementara dengan align-self: start, ukur, lalu pulihkan — berlaku
+    // juga untuk kartu kosong dan kartu tanpa baris .row.
+    const siblings = [...parent.children].filter(
+      (sib) => sib instanceof HTMLElement && !sib.hidden,
+    );
+    const saved = siblings.map((sib) => sib.style.alignSelf);
+    for (const sib of siblings) sib.style.alignSelf = "start";
+    void parent.offsetHeight; // paksa reflow sebelum membaca tinggi
+    const naturals = new Map(
+      siblings.map((sib) => [sib, sib.getBoundingClientRect().height]),
+    );
+    siblings.forEach((sib, i) => {
+      if (saved[i]) sib.style.alignSelf = saved[i];
+      else sib.style.removeProperty("align-self");
+    });
+    // Kartu yang diperluas tidak dihitung — tingginya belum final.
+    const isExpanded = (sib) =>
+      [...sib.querySelectorAll("[data-load-more-id]")].some(
+        (b) => loadMoreState.get(b.dataset.loadMoreId)?.expanded,
+      );
+    for (const e of group) {
+      // Target: tinggi isi kartu tetangga tertinggi selain diri sendiri.
+      // Tetangga terdaftar memakai isi sekarang, jadi targetnya tidak ikut
+      // naik hanya karena kartu ini sudah muat lebih banyak.
+      let target = 0;
+      for (const sib of siblings) {
+        if (sib === e.chrome.section || isExpanded(sib)) continue;
+        target = Math.max(target, naturals.get(sib) ?? 0);
+      }
+      if (!(target > 0)) continue;
+      const next = loadMoreFitCount(e.chrome, target, e.reg.items.length);
+      if (next == null || next === e.reg.count) continue;
+      const focusId = document.activeElement?.dataset?.loadMoreId;
+      e.reg.count = next;
+      renderWithLoadMore(
+        e.id,
+        e.reg.items,
+        e.reg.renderFn,
+        e.reg.limit,
+        e.reg.prefixHTML,
+      );
+      if (focusId === e.id) {
+        e.el.querySelector(".load-more-btn")?.focus({ preventScroll: true });
+      }
+    }
+  }
+}
+
+function queueLoadMoreFit() {
+  if (loadMoreFitQueued || !loadMoreRegistry.size) return;
+  loadMoreFitQueued = true;
+  const run = () => {
+    loadMoreFitQueued = false;
+    applyLoadMoreFit();
+  };
+  // Dua frame berturut-turut: layout sesudah resize/font baru stabil pada
+  // frame kedua, sehingga pengukuran tidak membaca tinggi transien.
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => requestAnimationFrame(run));
+  } else run();
+}
+
+if (typeof addEventListener === "function") addEventListener("resize", queueLoadMoreFit);
+if (typeof document !== "undefined" && document.fonts?.ready) document.fonts.ready.then(queueLoadMoreFit);
+
 const fmt = (n) => (n ?? 0).toLocaleString("id-ID");
+// Penjaga payload parsial: nilai tak hingga/bukan angka menjadi 0, bukan daftar bukan array menjadi []
+const num = (v) => {
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  }
+  return Number.isFinite(v) ? v : 0;
+};
+// Skalar yang boleh hilang: nilai tak numerik menjadi null agar tampil "–", bukan 0 palsu
+const numOrNull = (v) => {
+  if (v == null) return null;
+  if (typeof v === "string" && v.trim() === "") return null;
+  const n = typeof v === "string" ? Number(v) : v;
+  return Number.isFinite(n) ? n : null;
+};
+const fmtOrDash = (v) => (v == null ? "–" : fmt(v));
+const safeUrl = (u) =>
+  typeof u === "string" && u.trim().startsWith("https://") ? u.trim() : "#";
+const arr = (v) => (Array.isArray(v) ? v : []);
 const esc = (s) =>
   String(s ?? "").replace(
     /[&<>"']/g,
@@ -115,6 +316,7 @@ const dtfWIB = new Intl.DateTimeFormat("id-ID", {
   hourCycle: "h23",
 });
 const partsWIB = (iso) => {
+  if (typeof iso !== "string") return null;
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? null
@@ -181,15 +383,40 @@ const empty = (t) => `<p class="empty">${t}</p>`;
 const icon = (name) =>
   `<i data-lucide="${name}" class="icon" stroke-width="1.5" aria-hidden="true"></i>`;
 const listDot = `<span class="list-dot" aria-hidden="true"></span>`;
-const tag = (text, variant = "") =>
-  `<span class="tag${variant ? ` ${variant}` : ""}">${esc(text)}</span>`;
+const tag = (text, variant = "") => {
+  if (text == null || String(text) === "") return "";
+  const cls = String(variant ?? "")
+    .split(/\s+/)
+    .map((t) => t.replace(/[^A-Za-z0-9_-]/g, ""))
+    .filter(Boolean)
+    .join(" ");
+  return `<span class="tag${cls ? ` ${cls}` : ""}">${esc(text)}</span>`;
+};
+
+// Nilai numerik kecil (isi .num) dan sublabel baris: satu pola markup, satu tempat
+const numVal = (inner) => `<span class="num">${inner}</span>`;
+const numSmall = (text) => numVal(`<small>${text}</small>`);
+const subText = (inner, title) =>
+  `<small class="sub"${title != null ? ` title="${title}"` : ""}>${inner}</small>`;
+// Legenda aksi Dibuat/Diubah/Dihapus: satu sumber untuk kartu objek dan tren
+const actionLegend = (extraClass = "") =>
+  `<div class="daily-legend${extraClass ? ` ${extraClass}` : ""}"><span><i class="sw act-create"></i>Dibuat</span><span><i class="sw act-change"></i>Diubah</span><span><i class="sw act-delete"></i>Dihapus</span></div>`;
+// Maksimum untuk lebar bar (pembagi tidak boleh 0)
+const max1 = (values) => Math.max(...values, 1);
+// Gagalkan satu bagian render: log lalu tampilkan keadaan kosongnya
+function fail(id, text, prefix = "", err) {
+  console.error(err ?? new Error("Render gagal: " + id));
+  $(id).innerHTML = prefix + empty(text);
+}
 
 function rankedRow({ rank, label, title, value, width, peak = false }) {
-  return `<div class="row"><span class="rank">${rank}</span><div class="label"><span class="name" title="${esc(title)}">${label}</span><div class="track"><i class="${peak ? "peak" : ""}" style="width:${width.toFixed(1)}%"></i></div></div><span class="num">${value}</span></div>`;
+  const w = Number.isFinite(width) ? Math.min(100, Math.max(0, width)) : 0;
+  return `<div class="row"><span class="rank">${rank}</span><div class="label"><span class="name" title="${esc(title)}">${label}</span><div class="track"><i class="${peak ? "peak" : ""}" style="width:${w.toFixed(1)}%"></i></div></div><span class="num">${value}</span></div>`;
 }
 
 function infoRow(rank, label, trailing) {
-  return `<div class="row"><span class="rank">${rank}</span><span class="label">${label}</span>${trailing}</div>`;
+  const rankHTML = rank === listDot ? rank : esc(rank);
+  return `<div class="row"><span class="rank">${rankHTML}</span><span class="label">${label}</span>${trailing}</div>`;
 }
 
 function kpi(value, label, deltaHTML = "") {
@@ -209,7 +436,7 @@ function objectsHTML(actions) {
   }));
   if (!types.some((r) => r.create + r.modify + r.delete > 0)) return empty("Belum ada data");
   const pct = (v, t) => `${((v / t) * 100).toFixed(1).replace(".", ",")}%`;
-  const legend = `<div class="daily-legend obj-legend"><span><i class="sw act-create"></i>Dibuat</span><span><i class="sw act-change"></i>Diubah</span><span><i class="sw act-delete"></i>Dihapus</span></div>`;
+  const legend = actionLegend("obj-legend");
   const body = types
     .map((r) => {
       const total = r.create + r.modify + r.delete;
@@ -225,12 +452,12 @@ function bigStat(value) {
   return `<div class="big">${value}</div>`;
 }
 
-function extLink(href, inner, { title, cls } = {}) {
-  return `<a href="${href}" target="_blank" rel="noopener"${cls ? ` class="${cls}"` : ""}${title ? ` title="${esc(title)}"` : ""}>${inner}</a>`;
+function extLink(href, inner, { title, cls, tabIndex } = {}) {
+  return `<a href="${esc(safeUrl(href))}" target="_blank" rel="noopener"${cls ? ` class="${esc(cls)}"` : ""}${title ? ` title="${esc(title)}"` : ""}${tabIndex != null ? ` tabindex="${tabIndex}"` : ""}>${inner}</a>`;
 }
 
 function btnLink(href, iconName, label) {
-  return `<a class="btn" href="${href}" target="_blank" rel="noopener" draggable="false">${icon(iconName)}${label}</a>`;
+  return `<a class="btn" href="${esc(safeUrl(href))}" target="_blank" rel="noopener" draggable="false">${icon(iconName)}${label}</a>`;
 }
 
 function bars(el, rows, labelFn, valueFn, extraFn = () => "") {
@@ -238,10 +465,11 @@ function bars(el, rows, labelFn, valueFn, extraFn = () => "") {
     el.innerHTML = empty("Belum ada data");
     return;
   }
-  const max = Math.max(...rows.map(valueFn)) || 1;
+  const vals = rows.map((r) => num(valueFn(r)));
+  const max = Math.max(...vals) || 1;
   el.innerHTML = rows
     .map((r, i) => {
-      const val = valueFn(r);
+      const val = vals[i];
       const label = labelFn(r);
       const plainLabel = label
         .replace(/<[^>]*>/g, "")
@@ -263,28 +491,160 @@ function bars(el, rows, labelFn, valueFn, extraFn = () => "") {
 }
 
 function timeAgo(iso) {
-  if (!iso) return "";
-  const m = Math.round(
-    (Date.now() - new Date(iso.replace(" UTC", "Z").replace(" ", "T"))) / 60000,
-  );
+  if (typeof iso !== "string") return "";
+  const t = new Date(iso.replace(" UTC", "Z").replace(" ", "T")).getTime();
+  if (Number.isNaN(t)) return "";
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < -5) return "";
+  if (m < 1) return "baru saja";
   if (m < 60) return `${m} menit lalu`;
-  const h = Math.round(m / 60);
+  const h = Math.floor(m / 60);
   if (h < 24) return `${h} jam lalu`;
-  const d = Math.round(h / 24);
+  const d = Math.floor(h / 24);
   if (d < 30) return `${d} hari lalu`;
-  const mo = Math.round(d / 30);
+  const mo = Math.floor(d / 30);
   if (mo < 12) return `${mo} bulan lalu`;
-  const y = Math.round(mo / 12);
+  const y = Math.floor(mo / 12);
   return `${y} tahun lalu`;
 }
 
-function delta(now, prev) {
-  if (prev == null || !prev) return "";
+function delta(now, prev, invert = false, neutral = false) {
+  if (!prev || !Number.isFinite(now) || !Number.isFinite(prev)) return "";
   const p = Math.round(((now - prev) / prev) * 100);
-  const cls = p > 0 ? "up" : p < 0 ? "down" : "";
+  let cls = p > 0 ? "up" : p < 0 ? "down" : "";
+  if (neutral) cls = "";
+  else if (invert && cls) cls = cls === "up" ? "down" : "up";
   return `<span class="d ${cls}">${p > 0 ? "+" : ""}${p}% vs kemarin</span>`;
 }
 
+// Persen untuk teks lokasi: desimal koma Indonesia; layar tetap "–" bila tak berhingga
+function pctText(v) {
+  return Number.isFinite(v)
+    ? v.toLocaleString("id-ID", { maximumFractionDigits: 1 })
+    : "–";
+}
+
+// Normalisasi skema sekali di awal: data lama/parsial tidak boleh membatalkan seluruh render.
+// Selain kontainer, field skalar per-item dan tipe daftar ikut dijaga agar satu
+// nilai rusak tidak menghasilkan NaN% atau menghentikan render bagian lain.
+function normalizeData(d) {
+  for (const k of ["forum", "notes", "osmose", "tasking_manager", "review"])
+    if (d[k] != null && (typeof d[k] !== "object" || Array.isArray(d[k])))
+      d[k] = null;
+  if (!d.window || typeof d.window !== "object") d.window = {};
+  if (!d.summary || typeof d.summary !== "object") d.summary = {};
+  d.summary.contributors = numOrNull(d.summary.contributors);
+  d.summary.changesets = numOrNull(d.summary.changesets);
+  if (!d.actions || typeof d.actions !== "object") d.actions = {};
+  for (const k of ["create", "modify", "delete"]) {
+    if (!d.actions[k] || typeof d.actions[k] !== "object") d.actions[k] = {};
+    for (const f of ["total", "node", "way", "relation"])
+      d.actions[k][f] = numOrNull(d.actions[k][f]);
+  }
+  if (!d.trend || typeof d.trend !== "object") d.trend = {};
+  if (!d.trend.previous || typeof d.trend.previous !== "object") d.trend.previous = {};
+  for (const f of [
+    "contributors",
+    "changesets",
+    "changes",
+    "create",
+    "modify",
+    "delete",
+    "new_mappers",
+  ])
+    d.trend.previous[f] = numOrNull(d.trend.previous[f]);
+  d.trend.daily = arr(d.trend.daily)
+    .filter(
+      (x) =>
+        x &&
+        typeof x === "object" &&
+        !Array.isArray(x) &&
+        ((typeof x.time === "string" &&
+          !Number.isNaN(Date.parse(x.time))) ||
+          (typeof x.time === "number" && Number.isFinite(x.time))),
+    )
+    .map((x) => {
+      if (typeof x.time === "number") x.time = new Date(x.time).toISOString();
+      return x;
+    });
+  for (const x of d.trend.daily)
+    for (const f of ["contributors", "changes", "create", "modify", "delete"])
+      if (x[f] != null) x[f] = num(x[f]);
+  const objArr = (v) =>
+    arr(v).filter((x) => x && typeof x === "object" && !Array.isArray(x));
+  const numFields = (list, fields) => {
+    for (const r of arr(list))
+      if (r && typeof r === "object")
+        for (const f of fields) if (r[f] != null) r[f] = num(r[f]);
+  };
+  d.top_contributors = objArr(d.top_contributors);
+  d.top_provinces = objArr(d.top_provinces);
+  d.top_regencies = objArr(d.top_regencies);
+  d.top_tags = objArr(d.top_tags);
+  d.top_editors = objArr(d.top_editors);
+  d.hashtags = objArr(d.hashtags);
+  numFields(d.top_contributors, ["changes", "changesets"]);
+  numFields(d.top_provinces, ["changes", "users"]);
+  numFields(d.top_regencies, ["changes", "users"]);
+  numFields(d.top_tags, ["count"]);
+  numFields(d.top_editors, ["changesets"]);
+  numFields(d.hashtags, ["changesets"]);
+  const hoursRaw = arr(d.hours_wib);
+  d.hours_wib = hoursRaw.length
+    ? hoursRaw.slice(0, 24).map((v) => {
+        const n = numOrNull(v);
+        return n;
+      })
+    : [];
+  const coordOk = (v) =>
+    (typeof v === "number" && Number.isFinite(v)) ||
+    (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)));
+  d.map_points = arr(d.map_points)
+    .filter((p) => Array.isArray(p) && coordOk(p[0]) && coordOk(p[1]))
+    .map((p) => [Number(p[0]), Number(p[1]), Math.max(0, num(p[2])), p[3], p[4]]);
+  if (!d.new_mappers || typeof d.new_mappers !== "object")
+    d.new_mappers = { count: 0, definition_days: 30, list: [] };
+  d.new_mappers.list = objArr(d.new_mappers.list);
+  d.new_mappers.count = numOrNull(d.new_mappers.count);
+  d.new_mappers.definition_days ??= 30;
+  numFields(d.new_mappers.list, ["changes_24h"]);
+  if (!d.discussions || typeof d.discussions !== "object")
+    d.discussions = { changesets_with_comments: 0, total_comments: 0, list: [] };
+  d.discussions.changesets_with_comments = numOrNull(
+    d.discussions.changesets_with_comments,
+  );
+  d.discussions.total_comments = numOrNull(d.discussions.total_comments);
+  d.discussions.list = objArr(d.discussions.list);
+  d.organised_editing = objArr(d.organised_editing);
+  numFields(d.organised_editing, ["changes", "share"]);
+  if (d.forum) {
+    d.forum.active_topics = numOrNull(d.forum.active_topics);
+    d.forum.new_topics = numOrNull(d.forum.new_topics);
+    d.forum.topics = objArr(d.forum.topics);
+  }
+  if (d.notes) {
+    d.notes.opened = numOrNull(d.notes.opened);
+    d.notes.closed = numOrNull(d.notes.closed);
+    d.notes.opened_list = objArr(d.notes.opened_list);
+    d.notes.closed_list = objArr(d.notes.closed_list);
+  }
+  if (d.tasking_manager) d.tasking_manager.projects = objArr(d.tasking_manager.projects);
+  if (d.review) {
+    d.review.flagged_count = numOrNull(d.review.flagged_count);
+    d.review.no_comment = numOrNull(d.review.no_comment);
+    d.review.flagged = objArr(d.review.flagged);
+  }
+  if (d.osmose) {
+    d.osmose.total_open = numOrNull(d.osmose.total_open);
+    d.osmose.top_new = objArr(d.osmose.top_new);
+    d.osmose.top_open = objArr(d.osmose.top_open);
+    numFields(d.osmose.top_new, ["count", "change_24h"]);
+    numFields(d.osmose.top_open, ["count", "change_24h"]);
+  }
+  return d;
+}
+
+if (typeof document !== "undefined") {
 const useSample = new URLSearchParams(location.search).has("sample");
 // Halaman contoh (?sample=1) adalah duplikat halaman utama: jangan indeks
 if (useSample) {
@@ -294,57 +654,34 @@ if (useSample) {
 const primary = useSample ? "sample.data.json" : "data.json";
 const backup = useSample ? "data.json" : "sample.data.json";
 
-fetch(primary + "?" + Date.now())
-  .then((r) => {
-    if (!r.ok) throw new Error("not ok");
-    return r.json();
-  })
-  .catch(() =>
-    fetch(backup + "?" + Date.now()).then((r) => {
+const fetchJSON = (url) => {
+  const ctrl =
+    typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+  return fetch(url, ctrl ? { signal: ctrl.signal } : undefined)
+    .then((r) => {
       if (!r.ok) throw new Error("not ok");
       return r.json();
-    }),
-  )
-  .then((d) => {
-    // Normalisasi skema sekali di awal: data lama/parsial tidak boleh membatalkan seluruh render
-    d.window ??= {};
-    d.summary ??= {};
-    d.actions ??= {};
-    for (const k of ["create", "modify", "delete"]) d.actions[k] ??= { total: 0 };
-    d.trend ??= {};
-    d.trend.previous ??= {};
-    d.trend.daily ??= [];
-    d.top_contributors ??= [];
-    d.top_provinces ??= [];
-    d.top_regencies ??= [];
-    d.top_tags ??= [];
-    d.top_editors ??= [];
-    d.hashtags ??= [];
-    d.hours_wib ??= [];
-    d.map_points ??= [];
-    d.new_mappers ??= { count: 0, definition_days: 30, list: [] };
-    d.new_mappers.list ??= [];
-    d.new_mappers.definition_days ??= 30;
-    d.discussions ??= { changesets_with_comments: 0, total_comments: 0, list: [] };
-    d.discussions.list ??= [];
-    d.organised_editing ??= [];
-    if (d.forum) d.forum.topics ??= [];
-    if (d.notes) {
-      d.notes.opened_list ??= [];
-      d.notes.closed_list ??= [];
-    }
-    if (d.tasking_manager) d.tasking_manager.projects ??= [];
-    if (d.osmose) {
-      d.osmose.top_new ??= [];
-      d.osmose.top_open ??= [];
-    }
+    })
+    .finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+};
+
+fetchJSON(primary + "?" + Date.now()).catch((e) => {
+  console.warn("Gagal memuat data utama, mencoba data cadangan", e);
+  return fetchJSON(backup + "?" + Date.now());
+})
+  .then((raw) => {
+    const d = normalizeData(raw);
     const winStart = fmtDateTime(d.window.start);
     const winEnd = fmtDateTime(d.window.end);
     const winText =
       winStart && winEnd ? `${winStart} – ${winEnd}` : "Jendela 24 jam terakhir";
+    const agoText = timeAgo(d.generated_at);
     $("meta").innerHTML =
       `<span>${esc(winText)}</span>` +
-      `<span class="meta-live">diperbarui ${timeAgo(d.generated_at)}</span>`;
+      (agoText ? `<span class="meta-live">diperbarui ${agoText}</span>` : "");
     if (d.sample)
       $("banner").innerHTML =
         '<div class="banner">Data contoh — data asli muncul setelah GitHub Actions berjalan</div>';
@@ -355,17 +692,34 @@ fetch(primary + "?" + Date.now())
     const prev = d.trend.previous || {};
     const nmCount = d.new_mappers.count;
     $("kpis").innerHTML = [
-      kpi(fmt(sum.contributors), "kontributor aktif", delta(sum.contributors, prev.contributors)),
-      kpi(fmt(sum.changesets), "changeset", delta(sum.changesets, prev.changesets)),
-      kpi(fmt(a.create.total), "dibuat", delta(a.create.total, prev.create)),
-      kpi(fmt(a.modify.total), "diubah", delta(a.modify.total, prev.modify)),
-      kpi(fmt(a.delete.total), "dihapus", delta(a.delete.total, prev.delete)),
-      kpi(fmt(nmCount), "mapper baru", delta(nmCount, prev.new_mappers)),
-      kpi(d.notes ? fmt(d.notes.opened) : "–", "catatan peta baru"),
-      kpi(d.forum ? fmt(d.forum.active_topics) : "–", "topik forum aktif"),
+      kpi(fmtOrDash(sum.contributors), "kontributor aktif", delta(sum.contributors, prev.contributors)),
+      kpi(fmtOrDash(sum.changesets), "changeset", delta(sum.changesets, prev.changesets)),
+      kpi(fmtOrDash(a.create.total), "dibuat", delta(a.create.total, prev.create)),
+      kpi(fmtOrDash(a.modify.total), "diubah", delta(a.modify.total, prev.modify)),
+      kpi(fmtOrDash(a.delete.total), "dihapus", delta(a.delete.total, prev.delete, true)),
+      // Mapper baru bersifat netral: tampilkan arah tanpa penilaian warna
+      kpi(fmtOrDash(nmCount), "mapper baru", delta(nmCount, prev.new_mappers, false, true)),
+      kpi(d.notes?.opened != null ? fmt(d.notes.opened) : "–", "catatan peta baru"),
+      kpi(d.forum?.active_topics != null ? fmt(d.forum.active_topics) : "–", "topik forum aktif"),
     ].join("");
 
     // --- peta ---------------------------------------------------------------
+    const mapListEl = $("map-list");
+    if (mapListEl) {
+      mapListEl.innerHTML = [...d.map_points]
+        .sort((x, y) => y[2] - x[2])
+        .slice(0, 50)
+        .map(([lat, lon, n, id, user]) => {
+          const idStr = String(id ?? "");
+          const idText = `#${esc(idStr)}`;
+          const csPart = /^[0-9]+$/.test(idStr)
+            ? extLink(osmCs(idStr), idText)
+            : idText;
+          return `<li>${csPart} · ${esc(user)} · ${fmt(n)} perubahan</li>`;
+        })
+        .join("");
+    }
+    try {
     if (window.L && d.map_points.length) {
       const initialView = { center: [-2.5, 118], zoom: 5 };
       const map = L.map("map", { scrollWheelZoom: false }).setView(
@@ -456,28 +810,51 @@ fetch(primary + "?" + Date.now())
       const col = css.getPropertyValue("--color-primary").trim();
       d.map_points.forEach(([lat, lon, n, id, user]) => {
         const radius = Math.min(4 + Math.sqrt(n) / 3, 22);
-        L.circleMarker([lat, lon], {
+        const idStr = String(id ?? "");
+        const csText = `Changeset #${esc(idStr)}`;
+        const popupHTML = `${
+          /^[0-9]+$/.test(idStr) ? extLink(osmCs(idStr), csText) : csText
+        }<br>${esc(user)} · ${fmt(n)} perubahan`;
+        const marker = L.circleMarker([lat, lon], {
           radius,
           color: col,
           weight: 1.5,
           fillColor: col,
           fillOpacity: 0.25,
         })
-          .bindPopup(
-            `${extLink(osmCs(id), `Changeset #${id}`)}<br>${esc(user)} · ${fmt(n)} perubahan`,
-          )
+          .bindPopup(popupHTML)
           .addTo(map);
+        const markerEl =
+          typeof marker.getElement === "function" ? marker.getElement() : null;
+        if (markerEl) {
+          // Marker tidak masuk urutan Tab (ratusan titik); jalur keyboard lewat daftar di bawah peta
+          markerEl.setAttribute("tabindex", "-1");
+          markerEl.setAttribute("role", "button");
+          markerEl.setAttribute(
+            "aria-label",
+            `Changeset ${idStr}, ${String(user ?? "")}, ${fmt(n)} perubahan`,
+          );
+          markerEl.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              marker.openPopup();
+            }
+          });
+        }
       });
     } else {
       $("map").innerHTML = empty(
         window.L ? "Belum ada data sebaran edit" : "Peta tidak bisa dimuat",
       );
     }
+    } catch (e) {
+      fail("map", "Peta tidak bisa dimuat", "", e);
+    }
 
     // --- aktivitas ----------------------------------------------------------
+    try {
     const topContributors = d.top_contributors;
-    const topContributorsMax =
-      Math.max(...topContributors.map((x) => x.changes)) || 1;
+    const topContributorsMax = max1(topContributors.map((x) => x.changes));
     renderWithLoadMore("users", topContributors, (r, i) => {
       const userName = esc(r.user);
       return rankedRow({
@@ -489,10 +866,13 @@ fetch(primary + "?" + Date.now())
         peak: i === 0,
       });
     });
+    } catch (e) {
+      fail("users", "Belum ada data", "", e);
+    }
 
+    try {
     const topProvinces = d.top_provinces;
-    const topProvincesMax =
-      Math.max(...topProvinces.map((x) => x.changes)) || 1;
+    const topProvincesMax = max1(topProvinces.map((x) => x.changes));
     renderWithLoadMore("provs", topProvinces, (r, i) => {
       const provName = esc(provID(r.province));
       return rankedRow({
@@ -504,10 +884,13 @@ fetch(primary + "?" + Date.now())
         peak: i === 0,
       });
     });
+    } catch (e) {
+      fail("provs", "Belum ada data", "", e);
+    }
 
+    try {
     const topRegencies = d.top_regencies;
-    const topRegenciesMax =
-      Math.max(...topRegencies.map((x) => x.changes)) || 1;
+    const topRegenciesMax = max1(topRegencies.map((x) => x.changes));
     renderWithLoadMore("regs", topRegencies, (r, i) => {
       return rankedRow({
         rank: i + 1,
@@ -518,26 +901,37 @@ fetch(primary + "?" + Date.now())
         peak: i === 0,
       });
     });
+    } catch (e) {
+      fail("regs", "Belum ada data", "", e);
+    }
 
+    try {
     const hrs = d.hours_wib;
     const hmax = Math.max(...hrs, 1);
     const busiest = hrs.indexOf(Math.max(...hrs));
     const hoursLabel = `Grafik bar perubahan per jam (WIB). Puncak pukul ${fmtHour(busiest)} dengan ${fmt(hrs[busiest] ?? 0)} perubahan. Total ${fmt(hrs.reduce((a, v) => a + v, 0))} perubahan dalam 24 jam.`;
     $("hours").innerHTML = hrs.length
       ? `
-    <div class="hours" role="img" aria-label="${hoursLabel}">${hrs.map((v, i) => `<i class="${i === busiest ? "peak" : ""}" title="${fmtHour(i)}: ${fmt(v)} perubahan" style="height:${((v / hmax) * 100).toFixed(1)}%"></i>`).join("")}</div>
+    <div class="hours" role="img" aria-label="${hoursLabel}">${hrs.map((v, i) => `<i class="${i === busiest ? "peak" : ""}" title="${fmtHour(i)}: ${v == null ? "tidak ada data" : `${fmt(v)} perubahan`}" style="height:${(((v ?? 0) / hmax) * 100).toFixed(1)}%"></i>`).join("")}</div>
+    <ul class="visually-hidden">${hrs.map((v, i) => `<li>${fmtHour(i)}: ${v == null ? "tidak ada data" : `${fmt(v)} perubahan`}</li>`).join("")}</ul>
     <div class="hours-lbl">${hrs.map((_, i) => `<span>${i % 3 === 0 ? i : ""}</span>`).join("")}</div>
     <p class="sub hours-note">Paling sibuk sekitar pukul ${fmtHour(busiest)}</p>`
       : empty("Belum ada data");
+    } catch (e) {
+      fail("hours", "Belum ada data", "", e);
+    }
 
+    try {
     const t = d.trend;
     const dayKey = (s) => {
+      const date = new Date(s);
+      if (Number.isNaN(date.getTime())) return "";
       const parts = new Intl.DateTimeFormat("en-US", {
         timeZone: "Asia/Jakarta",
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
-      }).formatToParts(new Date(s));
+      }).formatToParts(date);
       const get = (type) => parts.find((p) => p.type === type).value;
       return `${get("year")}-${get("month")}-${get("day")}`;
     };
@@ -546,12 +940,30 @@ fetch(primary + "?" + Date.now())
       .filter((x) => x.changes != null);
     const slots = [];
     if (realSorted.length) {
-      const byDay = new Map(realSorted.map((x) => [dayKey(x.time), x]));
+      const byDay = new Map();
+      for (const x of realSorted) {
+        const key = dayKey(x.time);
+        if (!byDay.has(key)) byDay.set(key, []);
+        byDay.get(key).push(x);
+      }
+      const pickForSlot = (slotDate) => {
+        const candidates = byDay.get(dayKey(slotDate.toISOString()));
+        if (!candidates?.length) return undefined;
+        const slotMs = slotDate.getTime();
+        return candidates.reduce(
+          (best, x) =>
+            Math.abs(new Date(x.time).getTime() - slotMs) <
+            Math.abs(new Date(best.time).getTime() - slotMs)
+              ? x
+              : best,
+          candidates[0],
+        );
+      };
       const anchorTime = new Date(realSorted.at(-1).time);
       for (let i = 6; i >= 0; i--) {
         const slotDate = new Date(anchorTime.getTime() - i * 86400000);
         slots.push(
-          byDay.get(dayKey(slotDate.toISOString())) ?? {
+          pickForSlot(slotDate) ?? {
             time: slotDate.toISOString().replace(/\.\d+Z$/, "Z"),
             contributors: null,
             changesets: null,
@@ -567,13 +979,12 @@ fetch(primary + "?" + Date.now())
 
     if (realDays.length) {
       const segOf = (x) => [
-        { cls: "seg-new", v: x.create ?? 0 },
-        { cls: "seg-mod", v: x.modify ?? 0 },
-        { cls: "seg-del", v: x.delete ?? 0 },
+        { cls: "act-create", v: x.create ?? 0 },
+        { cls: "act-change", v: x.modify ?? 0 },
+        { cls: "act-delete", v: x.delete ?? 0 },
       ];
-      const dmax = Math.max(
-        ...slots.map((x) => segOf(x).reduce((a, s) => a + s.v, 0)),
-        1,
+      const dmax = max1(
+        slots.map((x) => segOf(x).reduce((a, s) => a + s.v, 0)),
       );
       const peakDay = realDays.reduce(
         (a, x) => (x.changes > a.changes ? x : a),
@@ -583,7 +994,7 @@ fetch(primary + "?" + Date.now())
       const missingNote = missingCount ? ` ${missingCount} hari tidak ada data.` : "";
       const trendLabel = `Grafik bar tumpuk perubahan harian, ${fmtDayMonth(slots[0].time)} sampai ${fmtDayMonth(slots.at(-1).time)}. Tertinggi ${fmtDayMonth(peakDay.time)}: ${fmt(peakDay.changes)} perubahan dari ${fmt(peakDay.contributors)} kontributor.${missingNote}`;
       $("trend").innerHTML =
-        `<div class="daily-legend top"><span><i class="sw seg-new"></i>Dibuat</span><span><i class="sw seg-mod"></i>Diubah</span><span><i class="sw seg-del"></i>Dihapus</span></div>` +
+        actionLegend("top") +
         `        <div class="daily" role="img" aria-label="${trendLabel}">${slots
           .map((x) => {
             const date = fmtDayMonth(x.time);
@@ -601,28 +1012,50 @@ fetch(primary + "?" + Date.now())
             return `<div class="daily-col" title="${title}"><div class="daily-stack">${stack}</div><small>${date}</small></div>`;
           })
           .join("")}</div>` +
+        `<ul class="visually-hidden">${slots
+          .map((x) =>
+            x.changes == null
+              ? `<li>${fmtDateTime(x.time)}: tidak ada data</li>`
+              : `<li>${fmtDateTime(x.time)}: ${fmt(x.create)} dibuat · ${fmt(x.modify)} diubah · ${fmt(x.delete)} dihapus · ${fmt(x.changes)} total</li>`,
+          )
+          .join("")}</ul>` +
         `<p class="sub hours-note">Paling tinggi: ${fmtDayMonth(peakDay.time)} · ${fmt(peakDay.changes)} perubahan · ${fmt(peakDay.contributors)} kontributor</p>`;
     } else {
+      const firstText = t.first_record ? fmtDateTime(t.first_record) : "";
       $("trend").innerHTML = empty(
-        `Belum ada data tren. Riwayat mulai dicatat ${t.first_record ? fmtDateTime(t.first_record) : "hari ini"}.`,
+        firstText
+          ? `Belum ada data tren. Riwayat mulai dicatat ${firstText}.`
+          : "Belum ada data tren.",
       );
+    }
+    } catch (e) {
+      fail("trend", "Belum ada data tren", "", e);
     }
 
     const objectsEl = $("objects");
     if (objectsEl) objectsEl.innerHTML = objectsHTML(a);
 
+    try {
     bars(
       $("tags"),
       d.top_tags.slice(0, 10),
       (r) => `<code>${esc(r.tag)}</code>`,
       (r) => r.count,
     );
+    } catch (e) {
+      fail("tags", "Belum ada data", "", e);
+    }
+    try {
     bars(
       $("editors"),
       d.top_editors.slice(0, 8),
       (r) => esc(r.editor),
       (r) => r.changesets,
     );
+    } catch (e) {
+      fail("editors", "Belum ada data", "", e);
+    }
+    try {
     bars(
       $("hashtags"),
       d.hashtags.slice(0, 10),
@@ -631,7 +1064,11 @@ fetch(primary + "?" + Date.now())
       (r) => r.changesets,
       () => " cs",
     );
+    } catch (e) {
+      fail("hashtags", "Belum ada data", "", e);
+    }
 
+    try {
     const tm = d.tasking_manager;
     if (!tm) {
       $("tm").innerHTML = empty(
@@ -646,23 +1083,34 @@ fetch(primary + "?" + Date.now())
             .map((p, i) => {
               const projectName = esc(p.name);
               const orgName = esc(p.organisation || "");
-              const mappedPct = p.mapped ?? "?";
-              const validatedPct = p.validated ?? "?";
+              const pctOf = (v) => {
+                const n =
+                  typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))
+                    ? Number(v)
+                    : v;
+                return pctText(numOrNull(n));
+              };
+              const mappedPct = pctOf(p.mapped);
+              const validatedPct = pctOf(p.validated);
               return infoRow(
                 i + 1,
-                `${extLink(p.url, projectName, { title: p.name })}${p.active_24h ? tag("aktif") : ""}<br><small class="sub" title="${orgName} · ${mappedPct}% dipetakan · ${validatedPct}% divalidasi">${orgName} · ${mappedPct}% dipetakan · ${validatedPct}% divalidasi</small>`,
-                `<span class="num"><small>${timeAgo(p.last_updated)}</small></span>`,
+                `${extLink(p.url, projectName, { title: p.name })}${p.active_24h ? tag("aktif") : ""}<br>${subText(`${orgName} · ${mappedPct}% dipetakan · ${validatedPct}% divalidasi`, `${orgName} · ${mappedPct}% dipetakan · ${validatedPct}% divalidasi`)}`,
+                numSmall(timeAgo(p.last_updated)),
               );
             })
             .join("")
         : empty("Tidak ada proyek aktif");
     }
+    } catch (e) {
+      fail("tm", "Tasking Manager tidak bisa dihubungi saat pembaruan terakhir", "", e);
+    }
 
     // --- komunitas ----------------------------------------------------------
+    try {
     const nm = d.new_mappers;
     const nmList = nm.list;
     $("nm-sub").textContent =
-      `${fmt(nm.count)} akun yang dibuat dalam ${nm.definition_days} hari terakhir mengedit di Indonesia. Kirim pesan sambutan lewat tombol di samping namanya.`;
+      `${fmtOrDash(nm.count)} akun yang dibuat dalam ${nm.definition_days} hari terakhir mengedit di Indonesia. Kirim pesan sambutan lewat tombol di samping namanya.`;
     if (nmList.length) {
       renderWithLoadMore("newmappers", nmList, (u, i) => {
         const userName = esc(u.name);
@@ -681,7 +1129,7 @@ fetch(primary + "?" + Date.now())
         }
         return infoRow(
           listDot,
-          `${extLink(osmUser(u.name), userName, { title: u.name })}<small class="sub" title="${esc(metaPlain.join(" · "))}">${meta.join(" · ")}</small>`,
+          `${extLink(osmUser(u.name), userName, { title: u.name })}${subText(meta.join(" · "), esc(metaPlain.join(" · ")))}`,
           btnLink(osmMsg(u.name), "message-circle", "Sapa"),
         );
       });
@@ -690,10 +1138,14 @@ fetch(primary + "?" + Date.now())
         "Tidak ada mapper baru dalam 24 jam terakhir",
       );
     }
+    } catch (e) {
+      fail("newmappers", "Belum ada data", "", e);
+    }
 
     const ds = d.discussions;
+    const discPrefix = `${bigStat(fmtOrDash(ds.changesets_with_comments))}<p class="sub">${fmtOrDash(ds.total_comments)} komentar</p>`;
+    try {
     const dsList = ds.list;
-    const discPrefix = `${bigStat(fmt(ds.changesets_with_comments))}<p class="sub">${fmt(ds.total_comments)} komentar</p>`;
     if (dsList.length) {
       renderWithLoadMore(
         "disc",
@@ -702,8 +1154,8 @@ fetch(primary + "?" + Date.now())
           const commentText = esc(c.comment);
           return infoRow(
             c.comments,
-            `${extLink(osmCs(c.id), `#${c.id}`)} · ${esc(c.user)}<br><small class="sub" title="${commentText}">${commentText}</small>`,
-            `<span class="num"><small>${esc(provID(c.province))}</small></span>`,
+            `${extLink(osmCs(c.id), `#${esc(c.id)}`)} · ${esc(c.user)}<br>${subText(commentText, commentText)}`,
+            numSmall(esc(provID(c.province))),
           );
         },
         10,
@@ -712,7 +1164,11 @@ fetch(primary + "?" + Date.now())
     } else {
       $("disc").innerHTML = discPrefix + empty("Tidak ada diskusi");
     }
+    } catch (e) {
+      fail("disc", "Tidak ada diskusi", discPrefix, e);
+    }
 
+    try {
     const f = d.forum;
     if (!f) {
       $("forum").innerHTML = empty(
@@ -720,8 +1176,8 @@ fetch(primary + "?" + Date.now())
       );
     } else {
       $("forum-sub").innerHTML =
-        `Dari ${extLink(f.category_url, "kategori Indonesia")} dan topik lain yang menyebut Indonesia. ${fmt(f.new_topics)} topik baru.`;
-      const forumPrefix = bigStat(fmt(f.active_topics));
+        `Dari ${extLink(f.category_url, "kategori Indonesia")} dan topik lain yang menyebut Indonesia. ${fmtOrDash(f.new_topics)} topik baru.`;
+      const forumPrefix = bigStat(fmtOrDash(f.active_topics));
       const topics = f.topics;
       if (topics.length) {
         renderWithLoadMore(
@@ -729,10 +1185,11 @@ fetch(primary + "?" + Date.now())
           topics,
           (t, i) => {
             const topicTitle = esc(t.title);
+            const lastAgo = timeAgo(t.last_posted_at);
             return infoRow(
               t.posts_count ?? "",
-              `${extLink(t.url, topicTitle, { title: t.title })}${t.new ? tag("baru") : ""}<br><small class="sub">${esc(t.source)} · terakhir oleh ${esc(t.last_poster || "?")} · ${timeAgo(t.last_posted_at)}</small>`,
-              `<span class="num"><small>${fmt(t.views)} dilihat</small></span>`,
+              `${extLink(t.url, topicTitle, { title: t.title })}${t.new ? tag("baru") : ""}<br>${subText(`${esc(t.source)} · terakhir oleh ${esc(t.last_poster || "?")}${lastAgo ? ` · ${lastAgo}` : ""}`)}`,
+              numSmall(`${fmt(t.views)} dilihat`),
             );
           },
           10,
@@ -743,19 +1200,23 @@ fetch(primary + "?" + Date.now())
           forumPrefix + empty("Tidak ada topik aktif dalam 24 jam terakhir");
       }
     }
+    } catch (e) {
+      fail("forum", "Forum tidak bisa dihubungi saat pembaruan terakhir", "", e);
+    }
 
+    try {
     if (d.organised_configured) {
       $("org-section").hidden = false;
       const orgData = d.organised_editing;
       if (orgData.length) {
-        const orgMax = Math.max(...orgData.map((x) => x.changes)) || 1;
+        const orgMax = max1(orgData.map((x) => x.changes));
         renderWithLoadMore("org", orgData, (r, i) => {
           const teamName = esc(r.team);
           return rankedRow({
             rank: i + 1,
             label: teamName,
             title: r.team,
-            value: `${fmt(r.changes)} <small>· ${r.share}% dari total</small>`,
+            value: `${fmt(r.changes)} <small>· ${pctText(numOrNull(r.share))}% dari total</small>`,
             width: (r.changes / orgMax) * 100,
             peak: i === 0,
           });
@@ -764,13 +1225,19 @@ fetch(primary + "?" + Date.now())
         $("org").innerHTML = empty("Belum ada data");
       }
     }
+    } catch (e) {
+      fail("org", "Belum ada data", "", e);
+    }
 
     // --- kualitas data ------------------------------------------------------
+    const reviewPrefix = d.review
+      ? bigStat(fmtOrDash(d.review.flagged_count))
+      : "";
+    try {
     const rv = d.review;
     if (rv) {
       $("rev-sub").textContent =
-        `Ditandai otomatis karena penghapusan besar atau akun baru dengan edit besar. Bukan berarti salah, hanya layak dilihat. ${fmt(rv.no_comment)} changeset tanpa komentar`;
-      const reviewPrefix = bigStat(fmt(rv.flagged_count));
+        `Ditandai otomatis karena penghapusan besar atau akun baru dengan edit besar. Bukan berarti salah, hanya layak dilihat. ${fmtOrDash(rv.no_comment)} changeset tanpa komentar`;
       const flagged = rv.flagged ?? [];
       if (flagged.length) {
         renderWithLoadMore(
@@ -780,7 +1247,7 @@ fetch(primary + "?" + Date.now())
             const commentText = esc(c.comment);
             return infoRow(
               i + 1,
-              `${extLink(osmCs(c.id), `#${c.id}`)} · ${esc(c.user)} · ${esc(provID(c.province))}<br>${c.reasons.map((x) => tag(x, "warn")).join(" ")}<br><small class="sub" title="${commentText}">${commentText}</small>`,
+              `${extLink(osmCs(c.id), `#${esc(c.id)}`)} · ${esc(c.user)} · ${esc(provID(c.province))}<br>${(Array.isArray(c.reasons) ? c.reasons : []).map((x) => tag(x, "warn")).join(" ")}<br>${subText(commentText, commentText)}`,
               btnLink(`https://osmcha.org/changesets/${c.id}`, "external-link", "OSMCha"),
             );
           },
@@ -791,19 +1258,32 @@ fetch(primary + "?" + Date.now())
         $("review").innerHTML = reviewPrefix;
       }
     } else {
+      $("rev-sub").textContent = "Data penanda belum tersedia.";
       $("review").innerHTML = empty("Belum ada data");
     }
+    } catch (e) {
+      fail("review", "Belum ada data", reviewPrefix, e);
+    }
 
+    const notesPrefix = d.notes
+      ? `<div class="pair"><div>${bigStat(fmtOrDash(d.notes.opened))}<small>dibuka</small></div><div>${bigStat(fmtOrDash(d.notes.closed))}<small>diselesaikan</small></div></div>`
+      : "";
+    try {
     const no = d.notes;
     if (!no) {
       $("notes").innerHTML = empty(
         "Catatan peta tidak bisa diambil saat pembaruan terakhir",
       );
     } else {
-      const notesPrefix = `<div class="pair"><div>${bigStat(fmt(no.opened))}<small>dibuka</small></div><div>${bigStat(fmt(no.closed))}<small>diselesaikan</small></div></div>`;
+      const seenOpened = new Set();
+      const openedDeduped = no.opened_list.filter((n) => {
+        if (seenOpened.has(n.id)) return false;
+        seenOpened.add(n.id);
+        return true;
+      });
       const closedById = new Map(no.closed_list.map((c) => [c.id, c]));
-      const openedIds = new Set(no.opened_list.map((n) => n.id));
-      const notesList = no.opened_list.map((n) => {
+      const openedIds = new Set(openedDeduped.map((n) => n.id));
+      const notesList = openedDeduped.map((n) => {
         const c = closedById.get(n.id);
         return {
           ...n,
@@ -812,7 +1292,10 @@ fetch(primary + "?" + Date.now())
           closed_at: n.closed_at ?? c?.time,
         };
       });
+      const pushedClosed = new Set();
       for (const c of no.closed_list) {
+        if (pushedClosed.has(c.id)) continue;
+        pushedClosed.add(c.id);
         if (!openedIds.has(c.id)) {
           notesList.push({
             ...c,
@@ -821,32 +1304,45 @@ fetch(primary + "?" + Date.now())
           });
         }
       }
-      const ts = (iso) =>
-        iso
-          ? new Date(iso.replace(" UTC", "Z").replace(" ", "T")).getTime() || 0
-          : 0;
-      notesList.sort(
+      const parseMs = (iso) =>
+        typeof iso === "string" && iso
+          ? new Date(iso.replace(" UTC", "Z").replace(" ", "T")).getTime()
+          : NaN;
+      const ts = (iso) => {
+        const ms = parseMs(iso);
+        return Number.isNaN(ms) ? 0 : ms;
+      };
+      const timedNotes = notesList.filter(
+        (n) =>
+          !Number.isNaN(parseMs(n.time)) ||
+          !Number.isNaN(parseMs(n.closed_at)),
+      );
+      timedNotes.sort(
         (a, b) => ts(b.closed_at || b.time) - ts(a.closed_at || a.time),
       );
-      if (notesList.length) {
+      if (timedNotes.length) {
         renderWithLoadMore(
           "notes",
-          notesList,
+          timedNotes,
           (n) => {
             const noteText = esc(n.text) || "(tanpa teks)";
             const badge = n.closed ? tag("Selesai", "success") : "";
+            const ago = (v) => {
+              const t = timeAgo(v);
+              return t ? ` ${t}` : "";
+            };
             let sub = `${esc(n.by)} · ${esc(provID(n.province))} · `;
             if (!openedIds.has(n.id)) {
-              sub += `diselesaikan oleh ${esc(n.closed_by || "anonim")} ${timeAgo(n.closed_at || n.time)}`;
+              sub += `diselesaikan oleh ${esc(n.closed_by || "anonim")}${ago(n.closed_at || n.time)}`;
             } else if (n.closed) {
-              sub += `dibuka ${timeAgo(n.time)} · diselesaikan oleh ${esc(n.closed_by || "anonim")} ${timeAgo(n.closed_at)}`;
+              sub += `dibuka${ago(n.time)} · diselesaikan oleh ${esc(n.closed_by || "anonim")}${ago(n.closed_at)}`;
             } else {
               sub += timeAgo(n.time);
             }
             return infoRow(
               listDot,
-              `<span class="note-line">${extLink(n.url, noteText, { cls: "note-text", title: n.text || "(tanpa teks)" })}${badge}</span><small class="sub">${sub}</small>`,
-              `<span class="num"></span>`,
+              `<span class="note-line">${extLink(n.url, noteText, { cls: "note-text", title: n.text || "(tanpa teks)" })}${badge}</span>${subText(sub)}`,
+              numVal(""),
             );
           },
           10,
@@ -856,7 +1352,11 @@ fetch(primary + "?" + Date.now())
         $("notes").innerHTML = notesPrefix;
       }
     }
+    } catch (e) {
+      fail("notes", "Catatan peta tidak bisa diambil saat pembaruan terakhir", notesPrefix || "", e);
+    }
 
+    try {
     const o = d.osmose;
     if (!o) {
       $("osmose").innerHTML = empty(
@@ -864,14 +1364,16 @@ fetch(primary + "?" + Date.now())
       );
     } else {
       const useNew = o.top_new.length > 0;
-      $("osmose-sub").textContent = useNew
-        ? `Bertambah paling banyak sejak ${fmtDateTime(o.compared_with)}. Total issue terbuka: ${fmt(o.total_open)}.`
-        : `Jumlah issue terbuka saat ini (perbandingan 24 jam tersedia setelah situs berjalan sehari). Total: ${fmt(o.total_open)}.`;
+      const hasBaseline = o.has_baseline ?? o.compared_with != null;
+      $("osmose-sub").textContent = hasBaseline
+        ? useNew
+          ? `Bertambah paling banyak sejak ${fmtDateTime(o.compared_with)}. Total issue terbuka: ${fmtOrDash(o.total_open)}.`
+          : `Tidak ada jenis issue yang bertambah dalam 24 jam terakhir. Total: ${fmtOrDash(o.total_open)}.`
+        : `Jumlah issue terbuka saat ini (perbandingan 24 jam tersedia setelah situs berjalan sehari). Total: ${fmtOrDash(o.total_open)}.`;
       const osmoseData = useNew ? o.top_new : o.top_open;
       if (osmoseData.length) {
-        const maxVal = Math.max(
-          ...osmoseData.map((r) => (useNew ? r.change_24h : r.count)),
-          1,
+        const maxVal = max1(
+          osmoseData.map((r) => (useNew ? r.change_24h : r.count)),
         );
         renderWithLoadMore("osmose", osmoseData, (r, i) => {
           const titleText = esc(r.title);
@@ -888,14 +1390,27 @@ fetch(primary + "?" + Date.now())
         $("osmose").innerHTML = empty("Belum ada data");
       }
     }
+    } catch (e) {
+      fail("osmose", "Osmose tidak bisa dihubungi saat pembaruan terakhir", "", e);
+    }
 
     if (window.lucide) lucide.createIcons();
+    queueLoadMoreFit();
   })
   .catch((e) => {
-    $("meta").innerHTML = `<span>Gagal memuat data</span>`;
-    // Placeholder statis (untuk crawler tanpa JS) jangan tertinggal saat data gagal dimuat
-    document
-      .querySelectorAll(".empty")
-      .forEach((el) => (el.textContent = "Data tidak bisa dimuat saat ini"));
+    // Hanya tampilkan galat global bila render belum menghasilkan KPI sama sekali;
+    // kegagalan sebagian sudah ditangani per bagian di dalam render.
+    if (!document.querySelector("#kpis .kpi")) {
+      $("meta").innerHTML = `<span>Gagal memuat data</span>`;
+      // Placeholder statis (untuk crawler tanpa JS) jangan tertinggal saat data gagal dimuat
+      document
+        .querySelectorAll(".empty")
+        .forEach((el) => (el.textContent = "Data tidak bisa dimuat saat ini"));
+    }
     console.error(e);
   });
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { esc, safeUrl, fmt, num, numOrNull, fmtOrDash, arr, normalizeData, loadMoreFitCount, osmUser, osmMsg, osmCs, delta, pctText, partsWIB, fmtDateTime, timeAgo };
+}
