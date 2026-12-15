@@ -1,0 +1,14 @@
+# Konfigurasi Ruff: format + lint Python (gate gaya modern, lihat AGENTS.md "Zero Dependency":
+# alat pengembangan saja; runtime tetap hanya pustaka standar).
+line-length = 88
+target-version = "py314"
+
+[lint]
+# E/F/W = pycodestyle bawaan, UP = pyupgrade, I = isort, B = bugbear, BLE = blind except
+# (ditekan lewat noqa per-baris agar alasan per-site tetap tertulis), RUF100 = noqa tak terpakai.
+select = ["E", "F", "W", "UP", "I", "B", "BLE", "RUF100"]
+ignore = ["E501"]
+
+[lint.per-file-ignores]
+# Suite uji memakai assert, fixture panjang, dan impor terlambat setelah sys.path shim.
+"tests/**" = ["BLE001", "S101", "S112"]

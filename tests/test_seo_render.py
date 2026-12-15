@@ -32,7 +32,6 @@ if str(SCRIPTS) not in sys.path:
 
 import seo_render as sr  # noqa: E402
 
-
 # Miniatur site/index.html dari target stempel script yang nyata.
 INDEX_HTML = """<!doctype html>
 <html lang="id">
@@ -129,9 +128,7 @@ class SeoRenderTest(unittest.TestCase):
         return (Path(sr.SITE) / nama).read_text(encoding="utf-8")
 
     def tulis_data(self, data):
-        (Path(sr.SITE) / "data.json").write_text(
-            json.dumps(data), encoding="utf-8"
-        )
+        (Path(sr.SITE) / "data.json").write_text(json.dumps(data), encoding="utf-8")
 
     # --- site_url(): presedensi dan normalisasi ---
     def test_site_url_bare_domain_dapat_skema_dan_slash(self):
@@ -151,15 +148,15 @@ class SeoRenderTest(unittest.TestCase):
 
     def test_site_url_dari_github_repository_lowercase(self):
         os.environ["GITHUB_REPOSITORY"] = "Owner/Repo-Name"
-        self.assertEqual(
-            sr.site_url(), "https://owner.github.io/Repo-Name/"
-        )
+        self.assertEqual(sr.site_url(), "https://owner.github.io/Repo-Name/")
 
     def test_site_url_dari_remote_ssh(self):
         os.environ.pop("SITE_URL", None)
         os.environ.pop("GITHUB_REPOSITORY", None)
         with mock.patch.object(
-            sr.subprocess, "check_output", return_value="git@github.com:Owner/Repo.git\n"
+            sr.subprocess,
+            "check_output",
+            return_value="git@github.com:Owner/Repo.git\n",
         ):
             self.assertEqual(sr.site_url(), "https://owner.github.io/Repo/")
 
@@ -205,9 +202,7 @@ class SeoRenderTest(unittest.TestCase):
         html = self.baca("index.html")
         self.assertNotIn("{{SITE_URL}}", html)
         self.assertNotIn("{{GOOGLE_SITE_VERIFICATION}}", html)
-        self.assertEqual(
-            _attr(html, r'rel="canonical" href="([^"]*)"'), BASE_NORMAL
-        )
+        self.assertEqual(_attr(html, r'rel="canonical" href="([^"]*)"'), BASE_NORMAL)
         self.assertEqual(
             _attr(html, r'property="og:url" content="([^"]*)"'), BASE_NORMAL
         )
@@ -240,9 +235,7 @@ class SeoRenderTest(unittest.TestCase):
         akar = ET.fromstring(sitemap)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         self.assertEqual(akar.findtext(".//sm:loc", namespaces=ns), BASE_NORMAL)
-        self.assertEqual(
-            akar.findtext(".//sm:lastmod", namespaces=ns), GENERATED_AT
-        )
+        self.assertEqual(akar.findtext(".//sm:lastmod", namespaces=ns), GENERATED_AT)
 
         robots = self.baca("robots.txt")
         self.assertNotIn("{{SITE_URL}}", robots)
@@ -265,7 +258,7 @@ class SeoRenderTest(unittest.TestCase):
         self.assertNotIn("<", href)
 
     def test_injeksi_script_di_json_ld(self):
-        jahat = 'https://example.test/</script><script>alert(1)</script>'
+        jahat = "https://example.test/</script><script>alert(1)</script>"
         os.environ["SITE_URL"] = jahat
         self.jalankan_main()
         html = self.baca("index.html")
@@ -296,12 +289,8 @@ class SeoRenderTest(unittest.TestCase):
                 html = self.baca("index.html")
                 self.assertIn(html_lib.escape(jahat, quote=True), html)
                 # Kembalikan fixture untuk subTest berikutnya.
-                (Path(sr.SITE) / "index.html").write_text(
-                    INDEX_HTML, encoding="utf-8"
-                )
-                (Path(sr.SITE) / "robots.txt").write_text(
-                    ROBOTS_TXT, encoding="utf-8"
-                )
+                (Path(sr.SITE) / "index.html").write_text(INDEX_HTML, encoding="utf-8")
+                (Path(sr.SITE) / "robots.txt").write_text(ROBOTS_TXT, encoding="utf-8")
                 (Path(sr.SITE) / "sitemap.xml").write_text(
                     SITEMAP_XML, encoding="utf-8"
                 )
@@ -312,12 +301,10 @@ class SeoRenderTest(unittest.TestCase):
         self.jalankan_main()
         html = self.baca("index.html")
         self.assertNotIn("<script>alert(1)</script>", html)
-        konten = _attr(
-            html, r'name="google-site-verification" content="([^"]*)"'
+        konten = _attr(html, r'name="google-site-verification" content="([^"]*)"')
+        self.assertEqual(
+            konten, html_lib.escape('x"><script>alert(1)</script>', quote=True)
         )
-        self.assertEqual(konten, html_lib.escape(
-            'x"><script>alert(1)</script>', quote=True
-        ))
         self.assertIn("&quot;", konten)
         self.assertIn("&gt;", konten)
 

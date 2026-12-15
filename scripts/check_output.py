@@ -15,16 +15,33 @@ import json
 import math
 import re
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 # Kunci atas persis seperti dict `out` di scripts/build_stats.py.
 # ("sample" tidak ada di sana - hanya di sample.data.json - jadi bukan wajib.)
 KUNCI_WAJIB = (
-    "generated_at", "window", "summary", "trend", "top_contributors",
-    "top_tags", "osmose", "actions", "top_provinces", "top_regencies",
-    "new_mappers", "discussions", "top_editors", "hashtags", "hours_wib",
-    "map_points", "review", "notes", "tasking_manager", "organised_editing",
-    "organised_configured", "forum",
+    "generated_at",
+    "window",
+    "summary",
+    "trend",
+    "top_contributors",
+    "top_tags",
+    "osmose",
+    "actions",
+    "top_provinces",
+    "top_regencies",
+    "new_mappers",
+    "discussions",
+    "top_editors",
+    "hashtags",
+    "hours_wib",
+    "map_points",
+    "review",
+    "notes",
+    "tasking_manager",
+    "organised_editing",
+    "organised_configured",
+    "forum",
 )
 FIELD_ACTIONS = ("total", "node", "way", "relation")
 FIELD_SUMMARY = ("contributors", "changesets", "changes", "changesets_without_diff")
@@ -64,12 +81,12 @@ def _parse_time(s):
     # fromisoformat menerima offset "+hh:mm" tetapi tidak selalu "+hhmm"/"+hh";
     # dua bentuk terakhir dinormalisasi agar perilaku konsisten antar versi.
     m = re.search(r"([+-])(\d{2})(\d{2})$", text)
-    if m and ":" not in text[m.start():]:
-        text = text[:m.start()] + f"{m.group(1)}{m.group(2)}:{m.group(3)}"
+    if m and ":" not in text[m.start() :]:
+        text = text[: m.start()] + f"{m.group(1)}{m.group(2)}:{m.group(3)}"
     else:
         m2 = re.search(r"([+-])(\d{2})$", text)
         if m2 and "T" in text:
-            text = text[:m2.start()] + f"{m2.group(1)}{m2.group(2)}:00"
+            text = text[: m2.start()] + f"{m2.group(1)}{m2.group(2)}:00"
     if "T" not in text:
         raise ValueError(f"timestamp tidak valid: {s!r}")
     try:
@@ -77,14 +94,14 @@ def _parse_time(s):
     except ValueError:
         raise ValueError(f"timestamp tidak valid: {s!r}") from None
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 def _parse_time_or_none(s):
     try:
         return _parse_time(s)
-    except (ValueError, TypeError, OverflowError):
+    except ValueError, TypeError, OverflowError:
         return None
 
 
@@ -106,7 +123,8 @@ def validasi(data):
         gen_dt = _parse_time_or_none(data["generated_at"])
         if gen_dt is None:
             pelanggaran.append(
-                f"generated_at harus waktu ISO parseable (sekarang: {data['generated_at']!r})")
+                f"generated_at harus waktu ISO parseable (sekarang: {data['generated_at']!r})"
+            )
 
     if "window" in data:
         window = data["window"]
@@ -119,12 +137,14 @@ def validasi(data):
                 pelanggaran.append("window.start tidak ada")
             elif start_dt is None:
                 pelanggaran.append(
-                    f"window.start harus waktu ISO parseable (sekarang: {window.get('start')!r})")
+                    f"window.start harus waktu ISO parseable (sekarang: {window.get('start')!r})"
+                )
             if "end" not in window:
                 pelanggaran.append("window.end tidak ada")
             elif end_dt is None:
                 pelanggaran.append(
-                    f"window.end harus waktu ISO parseable (sekarang: {window.get('end')!r})")
+                    f"window.end harus waktu ISO parseable (sekarang: {window.get('end')!r})"
+                )
             if start_dt is not None and end_dt is not None:
                 if not start_dt < end_dt:
                     pelanggaran.append("window.start harus sebelum window.end")
@@ -144,14 +164,20 @@ def validasi(data):
                     pelanggaran.append(f"summary.{f} tidak ada")
                 elif not _int_nonneg(summary[f]):
                     pelanggaran.append(
-                        f"summary.{f} harus int >= 0 (sekarang: {summary[f]!r})")
+                        f"summary.{f} harus int >= 0 (sekarang: {summary[f]!r})"
+                    )
                 else:
                     summary_valid[f] = summary[f]
-            if ("changesets" in summary_valid and "changesets_without_diff" in summary_valid
-                    and summary_valid["changesets_without_diff"] > summary_valid["changesets"]):
+            if (
+                "changesets" in summary_valid
+                and "changesets_without_diff" in summary_valid
+                and summary_valid["changesets_without_diff"]
+                > summary_valid["changesets"]
+            ):
                 pelanggaran.append(
                     "summary.changesets_without_diff harus <= summary.changesets "
-                    f"(sekarang: {summary_valid['changesets_without_diff']!r} > {summary_valid['changesets']!r})")
+                    f"(sekarang: {summary_valid['changesets_without_diff']!r} > {summary_valid['changesets']!r})"
+                )
 
     action_totals = {}
     if "actions" in data:
@@ -170,22 +196,28 @@ def validasi(data):
                         pelanggaran.append(f"actions.{nama}.{f} tidak ada")
                     elif not _int_nonneg(sub[f]):
                         pelanggaran.append(
-                            f"actions.{nama}.{f} harus int >= 0 (sekarang: {sub[f]!r})")
+                            f"actions.{nama}.{f} harus int >= 0 (sekarang: {sub[f]!r})"
+                        )
                     else:
                         nilai[f] = sub[f]
                 if "total" in nilai:
                     action_totals[nama] = nilai["total"]
-                if (len(nilai) == 4
-                        and nilai["total"] != nilai["node"] + nilai["way"] + nilai["relation"]):
+                if (
+                    len(nilai) == 4
+                    and nilai["total"]
+                    != nilai["node"] + nilai["way"] + nilai["relation"]
+                ):
                     pelanggaran.append(
                         f"actions.{nama}.total harus sama dengan node+way+relation "
-                        f"(sekarang: {nilai['total']!r} != {nilai['node'] + nilai['way'] + nilai['relation']!r})")
+                        f"(sekarang: {nilai['total']!r} != {nilai['node'] + nilai['way'] + nilai['relation']!r})"
+                    )
     if "changes" in summary_valid and len(action_totals) == 3:
         total_aksi = sum(action_totals.values())
         if summary_valid["changes"] != total_aksi:
             pelanggaran.append(
                 f"summary.changes harus sama dengan jumlah total actions "
-                f"(sekarang: {summary_valid['changes']!r} != {total_aksi!r})")
+                f"(sekarang: {summary_valid['changes']!r} != {total_aksi!r})"
+            )
 
     if "hours_wib" in data:
         hours = data["hours_wib"]
@@ -193,10 +225,14 @@ def validasi(data):
             pelanggaran.append("hours_wib bukan list")
         else:
             if len(hours) != 24:
-                pelanggaran.append(f"hours_wib harus tepat 24 slot (sekarang: {len(hours)})")
+                pelanggaran.append(
+                    f"hours_wib harus tepat 24 slot (sekarang: {len(hours)})"
+                )
             for i, v in enumerate(hours):
                 if not _int_nonneg(v):
-                    pelanggaran.append(f"hours_wib[{i}] harus int >= 0 (sekarang: {v!r})")
+                    pelanggaran.append(
+                        f"hours_wib[{i}] harus int >= 0 (sekarang: {v!r})"
+                    )
 
     def cek_entri_tren(entri, label):
         if not isinstance(entri, dict):
@@ -205,7 +241,8 @@ def validasi(data):
         dt = _parse_time_or_none(entri.get("time"))
         if dt is None:
             pelanggaran.append(
-                f"{label}.time harus waktu ISO parseable (sekarang: {entri.get('time')!r})")
+                f"{label}.time harus waktu ISO parseable (sekarang: {entri.get('time')!r})"
+            )
         hilang = [f for f in FIELD_TREN if f not in entri]
         if hilang:
             pelanggaran.append(f"{label} kekurangan field: {', '.join(hilang)}")
@@ -215,11 +252,14 @@ def validasi(data):
             if nilai["changes"] != nilai["create"] + nilai["modify"] + nilai["delete"]:
                 pelanggaran.append(
                     f"{label}.changes harus sama dengan create+modify+delete "
-                    f"(sekarang: {nilai['changes']!r} != {nilai['create'] + nilai['modify'] + nilai['delete']!r})")
+                    f"(sekarang: {nilai['changes']!r} != {nilai['create'] + nilai['modify'] + nilai['delete']!r})"
+                )
             return dt, nilai
         if all(v is None for v in nilai.values()):
             return dt, None
-        pelanggaran.append(f"{label} field intinya harus semua int >= 0 atau semua None")
+        pelanggaran.append(
+            f"{label} field intinya harus semua int >= 0 atau semua None"
+        )
         return dt, None
 
     if "trend" in data:
@@ -231,7 +271,8 @@ def validasi(data):
                 pelanggaran.append("trend.first_record tidak ada")
             elif _parse_time_or_none(trend["first_record"]) is None:
                 pelanggaran.append(
-                    f"trend.first_record harus waktu ISO parseable (sekarang: {trend['first_record']!r})")
+                    f"trend.first_record harus waktu ISO parseable (sekarang: {trend['first_record']!r})"
+                )
             if "previous" not in trend:
                 pelanggaran.append("trend.previous tidak ada")
             elif trend["previous"] is not None:
@@ -240,32 +281,44 @@ def validasi(data):
                     pelanggaran.append("trend.previous harus null atau objek")
                 else:
                     cek_entri_tren(previous, "trend.previous")
-                    if "new_mappers" in previous and not _int_nonneg(previous["new_mappers"]):
+                    if "new_mappers" in previous and not _int_nonneg(
+                        previous["new_mappers"]
+                    ):
                         pelanggaran.append(
                             f"trend.previous.new_mappers harus int >= 0 "
-                            f"(sekarang: {previous['new_mappers']!r})")
+                            f"(sekarang: {previous['new_mappers']!r})"
+                        )
             daily = trend.get("daily")
             if not isinstance(daily, list):
                 pelanggaran.append("trend.daily tidak ada atau bukan list")
             else:
                 if len(daily) != 7:
-                    pelanggaran.append(f"trend.daily harus tepat 7 entri (sekarang: {len(daily)})")
-                hasil = [cek_entri_tren(entri, f"trend.daily[{i}]") for i, entri in enumerate(daily)]
+                    pelanggaran.append(
+                        f"trend.daily harus tepat 7 entri (sekarang: {len(daily)})"
+                    )
+                hasil = [
+                    cek_entri_tren(entri, f"trend.daily[{i}]")
+                    for i, entri in enumerate(daily)
+                ]
                 if len(daily) == 7:
                     dt6, nilai6 = hasil[6]
                     if nilai6 is not None:
                         if dt6 is not None and gen_dt is not None and dt6 != gen_dt:
-                            pelanggaran.append("trend.daily[6].time harus sama dengan generated_at")
+                            pelanggaran.append(
+                                "trend.daily[6].time harus sama dengan generated_at"
+                            )
                         for f in ("contributors", "changesets", "changes"):
                             if f in summary_valid and nilai6[f] != summary_valid[f]:
                                 pelanggaran.append(
                                     f"trend.daily[6].{f} harus sama dengan summary.{f} "
-                                    f"(sekarang: {nilai6[f]!r} != {summary_valid[f]!r})")
+                                    f"(sekarang: {nilai6[f]!r} != {summary_valid[f]!r})"
+                                )
                         for f in ("create", "modify", "delete"):
                             if f in action_totals and nilai6[f] != action_totals[f]:
                                 pelanggaran.append(
                                     f"trend.daily[6].{f} harus sama dengan actions.{f}.total "
-                                    f"(sekarang: {nilai6[f]!r} != {action_totals[f]!r})")
+                                    f"(sekarang: {nilai6[f]!r} != {action_totals[f]!r})"
+                                )
 
     kontainer_numerik = {
         "top_contributors": ("changes", "changesets"),
@@ -290,12 +343,14 @@ def validasi(data):
             for f in fields:
                 if f in entri and not _int_nonneg(entri[f]):
                     pelanggaran.append(
-                        f"{nama}[{i}].{f} harus int >= 0 (sekarang: {entri[f]!r})")
+                        f"{nama}[{i}].{f} harus int >= 0 (sekarang: {entri[f]!r})"
+                    )
             if nama == "organised_editing" and "share" in entri:
                 share = entri["share"]
                 if not _angka(share) or not 0 <= share <= 100:
                     pelanggaran.append(
-                        f"{nama}[{i}].share harus angka berhingga 0..100 (sekarang: {share!r})")
+                        f"{nama}[{i}].share harus angka berhingga 0..100 (sekarang: {share!r})"
+                    )
 
     if "map_points" in data:
         points = data["map_points"]
@@ -308,14 +363,20 @@ def validasi(data):
                     continue
                 if not _angka(pt[0]) or not -90 <= pt[0] <= 90:
                     pelanggaran.append(
-                        f"map_points[{i}][0] (lat) harus angka berhingga -90..90 (sekarang: {pt[0]!r})")
+                        f"map_points[{i}][0] (lat) harus angka berhingga -90..90 (sekarang: {pt[0]!r})"
+                    )
                 if not _angka(pt[1]) or not -180 <= pt[1] <= 180:
                     pelanggaran.append(
-                        f"map_points[{i}][1] (lon) harus angka berhingga -180..180 (sekarang: {pt[1]!r})")
+                        f"map_points[{i}][1] (lon) harus angka berhingga -180..180 (sekarang: {pt[1]!r})"
+                    )
                 if not _int_nonneg(pt[2]):
-                    pelanggaran.append(f"map_points[{i}][2] harus int >= 0 (sekarang: {pt[2]!r})")
+                    pelanggaran.append(
+                        f"map_points[{i}][2] harus int >= 0 (sekarang: {pt[2]!r})"
+                    )
                 if not (type(pt[3]) is int and pt[3] > 0):
-                    pelanggaran.append(f"map_points[{i}][3] harus int > 0 (sekarang: {pt[3]!r})")
+                    pelanggaran.append(
+                        f"map_points[{i}][3] harus int > 0 (sekarang: {pt[3]!r})"
+                    )
                 # pt[4] (user) tidak diperiksa.
 
     objek_wajib = {
@@ -339,7 +400,8 @@ def validasi(data):
         if nama == "new_mappers" and "definition_days" in obj:
             if not (type(obj["definition_days"]) is int and obj["definition_days"] > 0):
                 pelanggaran.append(
-                    f"new_mappers.definition_days harus int > 0 (sekarang: {obj['definition_days']!r})")
+                    f"new_mappers.definition_days harus int > 0 (sekarang: {obj['definition_days']!r})"
+                )
 
     for nama in ("notes", "forum", "tasking_manager", "osmose"):
         if nama in data and data[nama] is not None and not isinstance(data[nama], dict):
@@ -360,14 +422,20 @@ def validasi(data):
         for f in ("active_topics", "new_topics"):
             if f in forum:
                 if not _int_nonneg(forum[f]):
-                    pelanggaran.append(f"forum.{f} harus int >= 0 (sekarang: {forum[f]!r})")
+                    pelanggaran.append(
+                        f"forum.{f} harus int >= 0 (sekarang: {forum[f]!r})"
+                    )
                 else:
                     forum_valid[f] = forum[f]
-        if ("active_topics" in forum_valid and "new_topics" in forum_valid
-                and forum_valid["new_topics"] > forum_valid["active_topics"]):
+        if (
+            "active_topics" in forum_valid
+            and "new_topics" in forum_valid
+            and forum_valid["new_topics"] > forum_valid["active_topics"]
+        ):
             pelanggaran.append(
                 "forum.new_topics harus <= forum.active_topics "
-                f"(sekarang: {forum_valid['new_topics']!r} > {forum_valid['active_topics']!r})")
+                f"(sekarang: {forum_valid['new_topics']!r} > {forum_valid['active_topics']!r})"
+            )
         if "topics" in forum and not isinstance(forum["topics"], list):
             pelanggaran.append("forum.topics harus list")
 
@@ -375,17 +443,21 @@ def validasi(data):
     if isinstance(tm, dict):
         if "active_24h" in tm and not _int_nonneg(tm["active_24h"]):
             pelanggaran.append(
-                f"tasking_manager.active_24h harus int >= 0 (sekarang: {tm['active_24h']!r})")
+                f"tasking_manager.active_24h harus int >= 0 (sekarang: {tm['active_24h']!r})"
+            )
         if "projects" in tm and not isinstance(tm["projects"], list):
             pelanggaran.append("tasking_manager.projects harus list")
 
     osmose = data.get("osmose")
     if isinstance(osmose, dict):
         if "total_open" in osmose and not _int_nonneg(osmose["total_open"]):
-            pelanggaran.append(f"osmose.total_open harus int >= 0 (sekarang: {osmose['total_open']!r})")
+            pelanggaran.append(
+                f"osmose.total_open harus int >= 0 (sekarang: {osmose['total_open']!r})"
+            )
         if "has_baseline" in osmose and type(osmose["has_baseline"]) is not bool:
             pelanggaran.append(
-                f"osmose.has_baseline harus bool (sekarang: {osmose['has_baseline']!r})")
+                f"osmose.has_baseline harus bool (sekarang: {osmose['has_baseline']!r})"
+            )
         compared_dt = None
         dibandingkan_invalid = False
         if "compared_with" in osmose and osmose["compared_with"] is not None:
@@ -394,9 +466,16 @@ def validasi(data):
                 dibandingkan_invalid = True
                 pelanggaran.append(
                     f"osmose.compared_with harus null atau waktu ISO parseable "
-                    f"(sekarang: {osmose['compared_with']!r})")
-        if osmose.get("has_baseline") is True and compared_dt is None and not dibandingkan_invalid:
-            pelanggaran.append("osmose.compared_with harus ada dan parseable bila has_baseline true")
+                    f"(sekarang: {osmose['compared_with']!r})"
+                )
+        if (
+            osmose.get("has_baseline") is True
+            and compared_dt is None
+            and not dibandingkan_invalid
+        ):
+            pelanggaran.append(
+                "osmose.compared_with harus ada dan parseable bila has_baseline true"
+            )
         for f in ("top_open", "top_new"):
             if f not in osmose:
                 continue
@@ -410,16 +489,22 @@ def validasi(data):
                     continue
                 if "count" in item and not _int_nonneg(item["count"]):
                     pelanggaran.append(
-                        f"osmose.{f}[{i}].count harus int >= 0 (sekarang: {item['count']!r})")
+                        f"osmose.{f}[{i}].count harus int >= 0 (sekarang: {item['count']!r})"
+                    )
                 if "change_24h" in item:
                     change = item["change_24h"]
                     if change is not None and not _int_signed(change):
                         pelanggaran.append(
-                            f"osmose.{f}[{i}].change_24h harus int atau null (sekarang: {change!r})")
+                            f"osmose.{f}[{i}].change_24h harus int atau null (sekarang: {change!r})"
+                        )
 
-    if "organised_configured" in data and type(data["organised_configured"]) is not bool:
+    if (
+        "organised_configured" in data
+        and type(data["organised_configured"]) is not bool
+    ):
         pelanggaran.append(
-            f"organised_configured harus bool (sekarang: {data['organised_configured']!r})")
+            f"organised_configured harus bool (sekarang: {data['organised_configured']!r})"
+        )
 
     return pelanggaran
 

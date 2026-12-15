@@ -31,7 +31,7 @@ Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis
 
 ## Cara kerja
 
-1. GitHub Actions menjalankan `scripts/build_stats.py` setiap jam (menit ke-23 UTC; Python 3.12, hanya pustaka standar).
+1. GitHub Actions menjalankan `scripts/build_stats.py` setiap jam (menit ke-23 UTC; Python 3.14, hanya pustaka standar).
 2. Skrip itu mengambil changeset yang menyentuh kotak Indonesia dari OSM API, replikasi diff per jam untuk tag dan jumlah created/modified/deleted, profil pengguna, Osmose, forum Discourse, Notes, Tasking Manager, daftar edit terorganisir, lalu menulis hasilnya ke `site/data.json`.
 3. `scripts/seo_render.py` menstempel `{{SITE_URL}}` di `site/index.html`, `site/robots.txt`, dan `site/sitemap.xml` (termasuk menyegarkan `<lastmod>` sitemap dari `generated_at`), serta mengisi token Google Search Console ke `<meta name="google-site-verification">` bila variable `GOOGLE_SITE_VERIFICATION` diisi (bila kosong, baris meta dihapus). Placeholder tetap disimpan di repo; hasil stempel hanya hidup di artefak Pages.
 4. Folder `site/` diunggah sebagai artefak GitHub Pages. Sisi browser, `site/index.html` adalah kerangka halaman, sedangkan `site/app.js` (dengan `site/styles.css`) yang mengambil `data.json` dan menggambar peta, grafik, dan tabel. Jika `data.json` tidak tersedia, halaman memakai `site/sample.data.json` sebagai cadangan, dan `?sample=1` selalu memaksa data contoh (dengan banner "data contoh").
@@ -40,7 +40,7 @@ Folder `cache/` (disimpan dengan actions/cache di CI) berisi ringkasan diff per 
 
 ## Menjalankan lokal
 
-Syarat: Python 3.9+ (hanya pustaka standar yang dipakai, tidak perlu `pip install`).
+Syarat: Python 3.14+ (hanya pustaka standar yang dipakai, tidak perlu `pip install`).
 
 ### Windows: `run-local.bat`
 

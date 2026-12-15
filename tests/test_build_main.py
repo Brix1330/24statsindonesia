@@ -19,7 +19,7 @@ import tempfile
 import unittest
 from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -44,40 +44,79 @@ try:
     FROZEN_START = _tr.FROZEN_START
     minimal_valid = _tr.minimal_valid
 except Exception:  # salinan minimal bila impor test_regression tidak tersedia
+
     def _quiet(fn, *args, **kwargs):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             return fn(*args, **kwargs)
 
-    FROZEN_NOW = datetime(2026, 12, 15, 12, 0, 0, tzinfo=timezone.utc)
+    FROZEN_NOW = datetime(2026, 12, 15, 12, 0, 0, tzinfo=UTC)
     FROZEN_START = FROZEN_NOW - timedelta(hours=24)
     MINIMAL_GEN = "2026-12-15T12:00:00Z"
 
     def minimal_valid():
-        daily = [{"time": f"2026-12-{d:02d}T12:00:00Z", "contributors": None,
-                  "changesets": None, "changes": None, "create": None,
-                  "modify": None, "delete": None} for d in range(9, 15)]
-        daily.append({"time": MINIMAL_GEN, "contributors": 2, "changesets": 3,
-                      "changes": 10, "create": 3, "modify": 4, "delete": 3})
+        daily = [
+            {
+                "time": f"2026-12-{d:02d}T12:00:00Z",
+                "contributors": None,
+                "changesets": None,
+                "changes": None,
+                "create": None,
+                "modify": None,
+                "delete": None,
+            }
+            for d in range(9, 15)
+        ]
+        daily.append(
+            {
+                "time": MINIMAL_GEN,
+                "contributors": 2,
+                "changesets": 3,
+                "changes": 10,
+                "create": 3,
+                "modify": 4,
+                "delete": 3,
+            }
+        )
         return {
             "generated_at": MINIMAL_GEN,
             "window": {"start": "2026-12-14T12:00:00Z", "end": MINIMAL_GEN},
-            "summary": {"contributors": 2, "changesets": 3, "changes": 10,
-                        "changesets_without_diff": 1},
-            "trend": {"first_record": "2026-12-09T12:00:00Z", "previous": None,
-                      "daily": daily},
-            "top_contributors": [], "top_tags": [], "osmose": None,
-            "actions": {"create": {"total": 3, "node": 2, "way": 1, "relation": 0},
-                        "modify": {"total": 4, "node": 4, "way": 0, "relation": 0},
-                        "delete": {"total": 3, "node": 3, "way": 0, "relation": 0}},
-            "top_provinces": [], "top_regencies": [],
+            "summary": {
+                "contributors": 2,
+                "changesets": 3,
+                "changes": 10,
+                "changesets_without_diff": 1,
+            },
+            "trend": {
+                "first_record": "2026-12-09T12:00:00Z",
+                "previous": None,
+                "daily": daily,
+            },
+            "top_contributors": [],
+            "top_tags": [],
+            "osmose": None,
+            "actions": {
+                "create": {"total": 3, "node": 2, "way": 1, "relation": 0},
+                "modify": {"total": 4, "node": 4, "way": 0, "relation": 0},
+                "delete": {"total": 3, "node": 3, "way": 0, "relation": 0},
+            },
+            "top_provinces": [],
+            "top_regencies": [],
             "new_mappers": {"count": 0, "list": []},
-            "discussions": {"changesets_with_comments": 0,
-                            "total_comments": 0, "list": []},
-            "top_editors": [], "hashtags": [], "hours_wib": [0] * 24,
+            "discussions": {
+                "changesets_with_comments": 0,
+                "total_comments": 0,
+                "list": [],
+            },
+            "top_editors": [],
+            "hashtags": [],
+            "hours_wib": [0] * 24,
             "map_points": [],
             "review": {"flagged_count": 0, "no_comment": 0, "flagged": []},
-            "notes": None, "tasking_manager": None, "organised_editing": [],
-            "organised_configured": False, "forum": None,
+            "notes": None,
+            "tasking_manager": None,
+            "organised_editing": [],
+            "organised_configured": False,
+            "forum": None,
         }
 
     class _FrozenBuildStats(unittest.TestCase):
@@ -87,13 +126,21 @@ except Exception:  # salinan minimal bila impor test_regression tidak tersedia
 
         @classmethod
         def setUpClass(cls):
-            cls._saved_now, cls._saved_start, cls._saved_sleep = bs.NOW, bs.START, bs.time.sleep
+            cls._saved_now, cls._saved_start, cls._saved_sleep = (
+                bs.NOW,
+                bs.START,
+                bs.time.sleep,
+            )
             bs.NOW, bs.START = FROZEN_NOW, FROZEN_START
             bs.time.sleep = lambda *a, **k: None
 
         @classmethod
         def tearDownClass(cls):
-            bs.NOW, bs.START, bs.time.sleep = cls._saved_now, cls._saved_start, cls._saved_sleep
+            bs.NOW, bs.START, bs.time.sleep = (
+                cls._saved_now,
+                cls._saved_start,
+                cls._saved_sleep,
+            )
 
     class _TempCache(unittest.TestCase):
         def setUp(self):
@@ -120,8 +167,7 @@ REGENSI_RING = [[102, -2], [104, -2], [104, 2], [102, 2], [102, -2]]
 def _region(name, polys):
     xs = [p[0] for poly in polys for p in poly[0]]
     ys = [p[1] for poly in polys for p in poly[0]]
-    return {"name": name, "polys": polys,
-            "bbox": (min(xs), min(ys), max(xs), max(ys))}
+    return {"name": name, "polys": polys, "bbox": (min(xs), min(ys), max(xs), max(ys))}
 
 
 def _provinsi(lubang=None):
@@ -135,6 +181,7 @@ def _kabupaten():
 # ---------------------------------------------------------------------------
 # A. region_of / _in_ring
 # ---------------------------------------------------------------------------
+
 
 class TestRegionOf(unittest.TestCase):
     def test_inside_and_outside_square(self):
@@ -152,14 +199,14 @@ class TestRegionOf(unittest.TestCase):
         # empat sudut hanya barat-daya yang termasuk. Assert perilaku nyata.
         reg = [_provinsi()]
         kasus = {
-            (105, -5): "Provinsi Uji",   # tepi selatan
-            (100, 0): "Provinsi Uji",    # tepi barat
-            (105, 5): None,              # tepi utara
-            (110, 0): None,              # tepi timur
-            (100, -5): "Provinsi Uji",   # sudut barat-daya
-            (110, -5): None,             # sudut tenggara
-            (100, 5): None,              # sudut barat-laut
-            (110, 5): None,              # sudut timur-laut
+            (105, -5): "Provinsi Uji",  # tepi selatan
+            (100, 0): "Provinsi Uji",  # tepi barat
+            (105, 5): None,  # tepi utara
+            (110, 0): None,  # tepi timur
+            (100, -5): "Provinsi Uji",  # sudut barat-daya
+            (110, -5): None,  # sudut tenggara
+            (100, 5): None,  # sudut barat-laut
+            (110, 5): None,  # sudut timur-laut
         }
         for (lon, lat), harap in kasus.items():
             with self.subTest(lon=lon, lat=lat):
@@ -167,17 +214,24 @@ class TestRegionOf(unittest.TestCase):
 
     def test_concave_notch_outside_despite_bbox(self):
         # Poligon L: lekukan barat-laut di luar ring tapi di dalam bbox.
-        ring_l = [[100, -5], [110, -5], [110, 5], [105, 5], [105, 0],
-                  [100, 0], [100, -5]]
+        ring_l = [
+            [100, -5],
+            [110, -5],
+            [110, 5],
+            [105, 5],
+            [105, 0],
+            [100, 0],
+            [100, -5],
+        ]
         reg = [_region("Berlekuk", [[ring_l]])]
-        self.assertIsNone(bs.region_of(102, 2.5, reg))       # di lekukan
+        self.assertIsNone(bs.region_of(102, 2.5, reg))  # di lekukan
         self.assertEqual(bs.region_of(107, 2.5, reg), "Berlekuk")
         self.assertEqual(bs.region_of(102, -2.5, reg), "Berlekuk")
 
     def test_holed_polygon(self):
         lubang = [[103, -2], [107, -2], [107, 2], [103, 2], [103, -2]]
         reg = [_provinsi(lubang)]
-        self.assertIsNone(bs.region_of(105, 0, reg))          # di dalam lubang
+        self.assertIsNone(bs.region_of(105, 0, reg))  # di dalam lubang
         self.assertEqual(bs.region_of(101, 0, reg), "Provinsi Uji")
         self.assertEqual(bs.region_of(109, 0, reg), "Provinsi Uji")
         self.assertEqual(bs.region_of(105, 4, reg), "Provinsi Uji")
@@ -191,7 +245,7 @@ class TestRegionOf(unittest.TestCase):
         reg = [_region("Multi", [[barat], [timur]])]
         self.assertEqual(bs.region_of(102, 0, reg), "Multi")
         self.assertEqual(bs.region_of(117, 0, reg), "Multi")
-        self.assertIsNone(bs.region_of(110, 0, reg))          # di antara pulau
+        self.assertIsNone(bs.region_of(110, 0, reg))  # di antara pulau
 
     def test_overlapping_first_match_wins(self):
         a, b = _provinsi(), _region("Kedua", [[LUAR]])
@@ -216,19 +270,29 @@ class TestRegionOf(unittest.TestCase):
 # A. assign_provinces
 # ---------------------------------------------------------------------------
 
+
 def _cs(cid, lon1, lon2, lat1, lat2, **kw):
-    d = {"id": cid, "uid": kw.pop("uid", cid), "user": kw.pop("user", f"user{cid}"),
-         "min_lon": lon1, "max_lon": lon2, "min_lat": lat1, "max_lat": lat2,
-         "changes_count": kw.pop("changes_count", 0),
-         "comments_count": kw.pop("comments_count", 0),
-         "tags": kw.pop("tags", {})}
+    d = {
+        "id": cid,
+        "uid": kw.pop("uid", cid),
+        "user": kw.pop("user", f"user{cid}"),
+        "min_lon": lon1,
+        "max_lon": lon2,
+        "min_lat": lat1,
+        "max_lat": lat2,
+        "changes_count": kw.pop("changes_count", 0),
+        "comments_count": kw.pop("comments_count", 0),
+        "tags": kw.pop("tags", {}),
+    }
     d.update(kw)
     return d
 
 
 class TestAssignProvinces(unittest.TestCase):
     def test_centered_inside_province_but_outside_regency(self):
-        cs = _cs(1, 104.5, 105.5, -0.5, 0.5)  # pusat (105, 0): di provinsi, di luar kabupaten (102..104)
+        cs = _cs(
+            1, 104.5, 105.5, -0.5, 0.5
+        )  # pusat (105, 0): di provinsi, di luar kabupaten (102..104)
         hasil = _quiet(bs.assign_provinces, [cs], [_provinsi()], [_kabupaten()])
         self.assertEqual(len(hasil), 1)
         self.assertEqual(cs["province"], "Provinsi Uji")
@@ -248,8 +312,8 @@ class TestAssignProvinces(unittest.TestCase):
         self.assertNotIn("province", cs)
 
     def test_span_over_5deg_excluded_even_if_centered_inside(self):
-        lebar = _cs(1, 100.5, 107.5, -0.5, 0.5)    # span lon 7, pusat di dalam
-        tinggi = _cs(2, 104.5, 105.5, -5.0, 5.5)   # span lat 10.5
+        lebar = _cs(1, 100.5, 107.5, -0.5, 0.5)  # span lon 7, pusat di dalam
+        tinggi = _cs(2, 104.5, 105.5, -5.0, 5.5)  # span lat 10.5
         hasil = _quiet(bs.assign_provinces, [lebar, tinggi], [_provinsi()])
         self.assertEqual(hasil, [])
 
@@ -259,8 +323,7 @@ class TestAssignProvinces(unittest.TestCase):
         hasil = _quiet(bs.assign_provinces, [cs], [_provinsi()])
         self.assertEqual(len(hasil), 1)
         lewat = _cs(2, 102.5, 107.6, -0.5, 0.5)  # span 5.1
-        self.assertEqual(
-            _quiet(bs.assign_provinces, [lewat], [_provinsi()]), [])
+        self.assertEqual(_quiet(bs.assign_provinces, [lewat], [_provinsi()]), [])
 
     def test_no_min_lon_skipped(self):
         cs = {"id": 1, "max_lon": 105, "min_lat": -1, "max_lat": 1}
@@ -288,23 +351,38 @@ class TestAssignProvinces(unittest.TestCase):
 # B. update_history
 # ---------------------------------------------------------------------------
 
+
 def _hist_entry(waktu, **kw):
-    entri = {"time": waktu, "contributors": 5, "changesets": 6, "changes": 15,
-             "create": 7, "modify": 5, "delete": 3, "new_mappers": 2}
+    entri = {
+        "time": waktu,
+        "contributors": 5,
+        "changesets": 6,
+        "changes": 15,
+        "create": 7,
+        "modify": 5,
+        "delete": 3,
+        "new_mappers": 2,
+    }
     entri.update(kw)
     return entri
 
 
 def _uji_summary():
-    return {"time": bs.iso(FROZEN_NOW), "contributors": 2, "changesets": 3,
-            "changes": 10, "create": 3, "modify": 4, "delete": 3,
-            "new_mappers": 1}
+    return {
+        "time": bs.iso(FROZEN_NOW),
+        "contributors": 2,
+        "changesets": 3,
+        "changes": 10,
+        "create": 3,
+        "modify": 4,
+        "delete": 3,
+        "new_mappers": 1,
+    }
 
 
 class TestUpdateHistory(_FrozenBuildStats, _TempCache):
     def _seed(self, entri):
-        (self.tmp / "history.json").write_text(
-            json.dumps(entri), encoding="utf-8")
+        (self.tmp / "history.json").write_text(json.dumps(entri), encoding="utf-8")
 
     def _baca(self):
         return json.loads((self.tmp / "history.json").read_text(encoding="utf-8"))
@@ -315,24 +393,28 @@ class TestUpdateHistory(_FrozenBuildStats, _TempCache):
         t360 = bs.iso(FROZEN_NOW - timedelta(days=360))
         t400 = bs.iso(FROZEN_NOW - timedelta(days=400))
         batas = FROZEN_NOW - timedelta(days=366, hours=2)
-        t_batas_pas = bs.iso(batas)                       # tepat di batas: gugur
+        t_batas_pas = bs.iso(batas)  # tepat di batas: gugur
         t_batas_lewat = bs.iso(batas + timedelta(hours=1))  # 1 jam di dalam: sah
-        self._seed([
-            _hist_entry(t24),
-            _hist_entry(t13, changes=999, create=1, modify=2, delete=3),  # salah -> 6
-            _hist_entry(t13, contributors=8),                # duplikat waktu non-summary
-            _hist_entry(t360),
-            _hist_entry(t400),
-            _hist_entry(t_batas_pas),
-            _hist_entry(t_batas_lewat),
-            "bukan-dict",
-            _hist_entry("bukan-waktu"),
-            {"time": t13, "contributors": 1},                # field inti kurang
-            _hist_entry(t13, create=1.0),                    # float_count
-            _hist_entry(t13, modify=-1),                     # negatif
-            _hist_entry(t13, new_mappers=-1),                # new_mappers negatif
-            _hist_entry(t13, new_mappers="x"),               # new_mappers bukan int
-        ])
+        self._seed(
+            [
+                _hist_entry(t24),
+                _hist_entry(
+                    t13, changes=999, create=1, modify=2, delete=3
+                ),  # salah -> 6
+                _hist_entry(t13, contributors=8),  # duplikat waktu non-summary
+                _hist_entry(t360),
+                _hist_entry(t400),
+                _hist_entry(t_batas_pas),
+                _hist_entry(t_batas_lewat),
+                "bukan-dict",
+                _hist_entry("bukan-waktu"),
+                {"time": t13, "contributors": 1},  # field inti kurang
+                _hist_entry(t13, create=1.0),  # float_count
+                _hist_entry(t13, modify=-1),  # negatif
+                _hist_entry(t13, new_mappers=-1),  # new_mappers negatif
+                _hist_entry(t13, new_mappers="x"),  # new_mappers bukan int
+            ]
+        )
         tren = _quiet(bs.update_history, _uji_summary())
         tersimpan = self._baca()
         waktu_tersimpan = [h["time"] for h in tersimpan]
@@ -365,8 +447,18 @@ class TestUpdateHistory(_FrozenBuildStats, _TempCache):
         # Entri lama bersebutan waktu dengan summary diganti summary (dedupe
         # satu-satunya di update_history, build_stats.py:1390).
         sekarang = bs.iso(FROZEN_NOW)
-        self._seed([_hist_entry(sekarang, contributors=99, changes=999,
-                                 create=300, modify=300, delete=399)])
+        self._seed(
+            [
+                _hist_entry(
+                    sekarang,
+                    contributors=99,
+                    changes=999,
+                    create=300,
+                    modify=300,
+                    delete=399,
+                )
+            ]
+        )
         tren = _quiet(bs.update_history, _uji_summary())
         tersimpan = self._baca()
         self.assertEqual([h["time"] for h in tersimpan].count(sekarang), 1)
@@ -414,10 +506,16 @@ class TestUpdateHistory(_FrozenBuildStats, _TempCache):
                     self.assertEqual(slot["contributors"], 77)
                 else:
                     self.assertEqual(
-                        slot["time"],
-                        bs.iso(FROZEN_NOW - timedelta(days=1)))
-                    for f in ("contributors", "changesets", "changes",
-                              "create", "modify", "delete"):
+                        slot["time"], bs.iso(FROZEN_NOW - timedelta(days=1))
+                    )
+                    for f in (
+                        "contributors",
+                        "changesets",
+                        "changes",
+                        "create",
+                        "modify",
+                        "delete",
+                    ):
                         self.assertIsNone(slot[f], f)
         # summary tetap mengisi slot hari ini pada kasus terakhir
         assert tren is not None
@@ -428,8 +526,14 @@ class TestUpdateHistory(_FrozenBuildStats, _TempCache):
         tren = _quiet(bs.update_history, _uji_summary())
         self.assertIsNone(tren["previous"])
         self.assertEqual(tren["first_record"], bs.iso(FROZEN_NOW))
-        field_tren = ("contributors", "changesets", "changes",
-                      "create", "modify", "delete")
+        field_tren = (
+            "contributors",
+            "changesets",
+            "changes",
+            "create",
+            "modify",
+            "delete",
+        )
         for i in range(6):
             entri = tren["daily"][i]
             target = FROZEN_NOW - timedelta(days=6 - i)
@@ -470,17 +574,47 @@ class TestUpdateHistory(_FrozenBuildStats, _TempCache):
 # C. Integrasi main()
 # ---------------------------------------------------------------------------
 
+
 def _fixture_changesets(fetch_start=None):
     return [
-        _cs(101, 102.5, 103.5, -0.5, 0.5, uid=11, user="alice",
+        _cs(
+            101,
+            102.5,
+            103.5,
+            -0.5,
+            0.5,
+            uid=11,
+            user="alice",
             changes_count=999,  # diabaikan: tercakup diff, per-user dari diff
-            tags={"comment": "memperbaiki jalan rusak",
-                  "created_by": "iD Editor/2.0", "hashtags": ""}),
-        _cs(102, 108.5, 109.5, -0.5, 0.5, uid=22, user="bob",
-            changes_count=7, comments_count=2,  # tak tercakup: fallback 7
-            tags={"comment": "memperbaiki halte", "created_by": "JOSM/1.0"}),
-        _cs(103, 102.5, 103.5, -0.5, 0.5, uid=33, user="newbie",
-            changes_count=1, tags={"comment": "x"}),  # hapus massal, akun baru
+            tags={
+                "comment": "memperbaiki jalan rusak",
+                "created_by": "iD Editor/2.0",
+                "hashtags": "",
+            },
+        ),
+        _cs(
+            102,
+            108.5,
+            109.5,
+            -0.5,
+            0.5,
+            uid=22,
+            user="bob",
+            changes_count=7,
+            comments_count=2,  # tak tercakup: fallback 7
+            tags={"comment": "memperbaiki halte", "created_by": "JOSM/1.0"},
+        ),
+        _cs(
+            103,
+            102.5,
+            103.5,
+            -0.5,
+            0.5,
+            uid=33,
+            user="newbie",
+            changes_count=1,
+            tags={"comment": "x"},
+        ),  # hapus massal, akun baru
     ]
 
 
@@ -489,17 +623,23 @@ def _fixture_summaries(candidate_ids):
         return {"create": create, "modify": modify, "delete": delete, "tags": tags}
 
     entri101 = {
-        "create": {"node": 3}, "modify": {"way": 1}, "delete": {},
+        "create": {"node": 3},
+        "modify": {"way": 1},
+        "delete": {},
         "tags": {"highway=residential": 2},
         "by_minute": {
             # 02:00 UTC -> slot WIB 9; 10:00 UTC -> slot 17
-            "2026-12-15T02:00": bucket({"node": 2}, {"way": 1}, {},
-                                       {"highway=residential": 2}),
+            "2026-12-15T02:00": bucket(
+                {"node": 2}, {"way": 1}, {}, {"highway=residential": 2}
+            ),
             "2026-12-15T10:00": bucket({"node": 1}, {}, {}, {}),
         },
     }
     entri103 = {
-        "create": {"node": 10}, "modify": {}, "delete": {"node": 600}, "tags": {},
+        "create": {"node": 10},
+        "modify": {},
+        "delete": {"node": 600},
+        "tags": {},
         "by_minute": {
             # 12:00 UTC -> slot WIB 19, tepat di end_min jendela
             "2026-12-15T12:00": bucket({"node": 10}, {}, {"node": 600}, {}),
@@ -510,25 +650,50 @@ def _fixture_summaries(candidate_ids):
 
 def _fixture_users(uids):
     return {
-        11: {"name": "alice", "account_created": "2020-01-01T00:00:00Z",
-             "changesets_total": 100},
-        22: {"name": "bob", "account_created": "2020-06-01T00:00:00Z",
-             "changesets_total": 50},
-        33: {"name": "newbie",
-             "account_created": bs.iso(FROZEN_NOW - timedelta(days=10)),
-             "changesets_total": 1},
+        11: {
+            "name": "alice",
+            "account_created": "2020-01-01T00:00:00Z",
+            "changesets_total": 100,
+        },
+        22: {
+            "name": "bob",
+            "account_created": "2020-06-01T00:00:00Z",
+            "changesets_total": 50,
+        },
+        33: {
+            "name": "newbie",
+            "account_created": bs.iso(FROZEN_NOW - timedelta(days=10)),
+            "changesets_total": 1,
+        },
     }
 
 
 def _fixture_osmose():
     return {
-        "has_baseline": True, "compared_with": "2026-12-14T12:00:00Z",
-        "top_open": [{"item": 1170, "class": 11701, "title": "Jalan x bangunan",
-                      "menu": "Highway", "level": "major", "count": 150,
-                      "change_24h": 50}],
-        "top_new": [{"item": 1170, "class": 11701, "title": "Jalan x bangunan",
-                     "menu": "Highway", "level": "major", "count": 150,
-                     "change_24h": 50}],
+        "has_baseline": True,
+        "compared_with": "2026-12-14T12:00:00Z",
+        "top_open": [
+            {
+                "item": 1170,
+                "class": 11701,
+                "title": "Jalan x bangunan",
+                "menu": "Highway",
+                "level": "major",
+                "count": 150,
+                "change_24h": 50,
+            }
+        ],
+        "top_new": [
+            {
+                "item": 1170,
+                "class": 11701,
+                "title": "Jalan x bangunan",
+                "menu": "Highway",
+                "level": "major",
+                "count": 150,
+                "change_24h": 50,
+            }
+        ],
         "total_open": 150,
     }
 
@@ -559,10 +724,17 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
             "fetch_changesets": _fixture_changesets,
             "fetch_users": _fixture_users,
             "fetch_osmose": _fixture_osmose,
-            "fetch_forum": lambda: {"active_topics": 2, "new_topics": 1,
-                                    "topics": [{"id": 1, "title": "topik"}]},
-            "fetch_notes": lambda provinces, regencies=None: {"opened": 1, "closed": 0,
-                                             "opened_list": [], "closed_list": []},
+            "fetch_forum": lambda: {
+                "active_topics": 2,
+                "new_topics": 1,
+                "topics": [{"id": 1, "title": "topik"}],
+            },
+            "fetch_notes": lambda provinces, regencies=None: {
+                "opened": 1,
+                "closed": 0,
+                "opened_list": [],
+                "closed_list": [],
+            },
             "fetch_tasking_manager": lambda: {"active_24h": 1, "projects": []},
             "load_hour_summaries": _fixture_summaries,
             "load_organised_teams": lambda: {},
@@ -572,8 +744,9 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
 
     def _jalankan_main(self, stubs, tangkap=False):
         patches = [mock.patch.object(bs, nama, nilai) for nama, nilai in stubs.items()]
-        argv = mock.patch.object(sys, "argv",
-                                 ["build_stats.py", "--out", str(self.out_path)])
+        argv = mock.patch.object(
+            sys, "argv", ["build_stats.py", "--out", str(self.out_path)]
+        )
         for p in patches:
             p.start()
         argv.start()
@@ -597,11 +770,13 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
 
         # summary == jumlah actions; tren hari ini == summary/actions
         self.assertEqual(out["summary"]["changes"], 614)
-        self.assertEqual(out["summary"]["changes"],
-                         sum(out["actions"][a]["total"]
-                             for a in ("create", "modify", "delete")))
-        self.assertEqual(out["actions"]["create"],
-                         {"total": 13, "node": 13, "way": 0, "relation": 0})
+        self.assertEqual(
+            out["summary"]["changes"],
+            sum(out["actions"][a]["total"] for a in ("create", "modify", "delete")),
+        )
+        self.assertEqual(
+            out["actions"]["create"], {"total": 13, "node": 13, "way": 0, "relation": 0}
+        )
         self.assertEqual(out["actions"]["modify"]["total"], 1)
         self.assertEqual(out["actions"]["delete"]["total"], 600)
         self.assertEqual(out["summary"]["contributors"], 3)
@@ -619,22 +794,21 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
         # fallback changes_count hanya untuk yang tak tercakup:
         # urutan map_points per n: 103 diff 610, 102 fallback 7, 101 diff 4
         self.assertEqual(
-            [(p[3], p[2]) for p in out["map_points"]],
-            [(103, 610), (102, 7), (101, 4)])
+            [(p[3], p[2]) for p in out["map_points"]], [(103, 610), (102, 7), (101, 4)]
+        )
         self.assertEqual(
-            [c["user"] for c in out["top_contributors"]],
-            ["newbie", "bob", "alice"])
+            [c["user"] for c in out["top_contributors"]], ["newbie", "bob", "alice"]
+        )
         self.assertEqual(
-            [c["new_mapper"] for c in out["top_contributors"]],
-            [True, False, False])
+            [c["new_mapper"] for c in out["top_contributors"]], [True, False, False]
+        )
 
         # provinsi/kabupaten terisi dari assign nyata
         self.assertEqual(out["top_provinces"][0]["province"], "Provinsi Uji")
         self.assertEqual(out["top_provinces"][0]["changes"], 621)
         self.assertEqual(out["top_regencies"][0]["regency"], "Kab. Cianjur")
         self.assertEqual(out["top_regencies"][0]["changes"], 614)
-        self.assertEqual(out["top_tags"],
-                         [{"tag": "highway=residential", "count": 2}])
+        self.assertEqual(out["top_tags"], [{"tag": "highway=residential", "count": 2}])
 
         # akun baru + review mass-delete
         self.assertEqual(out["new_mappers"]["count"], 1)
@@ -645,7 +819,8 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
         self.assertEqual(out["review"]["flagged"][0]["id"], 103)
         self.assertEqual(
             out["review"]["flagged"][0]["reasons"],
-            ["menghapus 600 objek", "akun baru dengan 610 perubahan"])
+            ["menghapus 600 objek", "akun baru dengan 610 perubahan"],
+        )
         self.assertEqual(out["review"]["no_comment"], 1)  # hanya 103 ("x")
         self.assertEqual(out["discussions"]["changesets_with_comments"], 1)
         self.assertEqual(out["discussions"]["total_comments"], 2)
@@ -661,8 +836,9 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
         def osmose_mati():
             raise RuntimeError("osmose mati")
 
-        _, err = self._jalankan_main(self._stubs(fetch_osmose=osmose_mati),
-                                     tangkap=True)
+        _, err = self._jalankan_main(
+            self._stubs(fetch_osmose=osmose_mati), tangkap=True
+        )
         out = json.loads(self.out_path.read_text(encoding="utf-8"))
         self.assertIsNone(out["osmose"])  # via _opsional, build tetap selesai
         self.assertEqual(co.validasi(out), [])
@@ -698,9 +874,9 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
 # D. validasi pada seksi terpopulasi (basis site/sample.data.json)
 # ---------------------------------------------------------------------------
 
+
 def _sample():
-    return json.loads((ROOT / "site" / "sample.data.json").read_text(
-        encoding="utf-8"))
+    return json.loads((ROOT / "site" / "sample.data.json").read_text(encoding="utf-8"))
 
 
 class TestValidasiPopulatedSections(unittest.TestCase):
@@ -711,9 +887,7 @@ class TestValidasiPopulatedSections(unittest.TestCase):
         doc = copy.deepcopy(self.doc)
         mutasi(doc)
         violations = co.validasi(doc)
-        self.assertTrue(
-            any(potongan in v for v in violations),
-            (potongan, violations))
+        self.assertTrue(any(potongan in v for v in violations), (potongan, violations))
 
     def test_sample_baseline_valid(self):
         self.assertEqual(co.validasi(self.doc), [])
@@ -737,37 +911,47 @@ class TestValidasiPopulatedSections(unittest.TestCase):
         self._tolak(len_enam, "map_points[0] harus list tepat 5 elemen")
         for bad_lon in (-181, "x", None, True):
             with self.subTest(bad_lon=bad_lon):
-                self._tolak(lambda d, v=bad_lon: d["map_points"][0].__setitem__(1, v),
-                            "map_points[0][1]")
+                self._tolak(
+                    lambda d, v=bad_lon: d["map_points"][0].__setitem__(1, v),
+                    "map_points[0][1]",
+                )
 
     def test_hours_wib_mutations(self):
-        self._tolak(lambda d: d.__setitem__("hours_wib", d["hours_wib"][:23]),
-                    "hours_wib harus tepat 24 slot")
-        self._tolak(lambda d: d["hours_wib"].__setitem__(0, -1),
-                    "hours_wib[0]")
-        self._tolak(lambda d: d["hours_wib"].__setitem__(0, 1.5),
-                    "hours_wib[0]")
-        self._tolak(lambda d: d["hours_wib"].__setitem__(3, True),
-                    "hours_wib[3]")
+        self._tolak(
+            lambda d: d.__setitem__("hours_wib", d["hours_wib"][:23]),
+            "hours_wib harus tepat 24 slot",
+        )
+        self._tolak(lambda d: d["hours_wib"].__setitem__(0, -1), "hours_wib[0]")
+        self._tolak(lambda d: d["hours_wib"].__setitem__(0, 1.5), "hours_wib[0]")
+        self._tolak(lambda d: d["hours_wib"].__setitem__(3, True), "hours_wib[3]")
 
     def test_notes_mutations(self):
-        self._tolak(lambda d: d["notes"].__setitem__("opened", "3"),
-                    "notes.opened")
-        self._tolak(lambda d: d["notes"].__setitem__("opened_list", {}),
-                    "notes.opened_list harus list")
-        self._tolak(lambda d: d["notes"].__setitem__("closed_list", None),
-                    "notes.closed_list harus list")
+        self._tolak(lambda d: d["notes"].__setitem__("opened", "3"), "notes.opened")
+        self._tolak(
+            lambda d: d["notes"].__setitem__("opened_list", {}),
+            "notes.opened_list harus list",
+        )
+        self._tolak(
+            lambda d: d["notes"].__setitem__("closed_list", None),
+            "notes.closed_list harus list",
+        )
 
     def test_forum_mutations(self):
         # sample: active_topics=12, new_topics=7
-        self._tolak(lambda d: d["forum"].__setitem__("new_topics", 13),
-                    "forum.new_topics harus <=")
-        self._tolak(lambda d: d["forum"].__setitem__("topics", "bukan-list"),
-                    "forum.topics harus list")
-        self._tolak(lambda d: d["forum"].__setitem__("active_topics", -1),
-                    "forum.active_topics")
-        self._tolak(lambda d: d["forum"].__setitem__("new_topics", 1.5),
-                    "forum.new_topics")
+        self._tolak(
+            lambda d: d["forum"].__setitem__("new_topics", 13),
+            "forum.new_topics harus <=",
+        )
+        self._tolak(
+            lambda d: d["forum"].__setitem__("topics", "bukan-list"),
+            "forum.topics harus list",
+        )
+        self._tolak(
+            lambda d: d["forum"].__setitem__("active_topics", -1), "forum.active_topics"
+        )
+        self._tolak(
+            lambda d: d["forum"].__setitem__("new_topics", 1.5), "forum.new_topics"
+        )
 
     def test_forum_new_topics_equals_active_passes(self):
         # M26: check_output.py:367 memakai `>` sehingga
@@ -776,21 +960,23 @@ class TestValidasiPopulatedSections(unittest.TestCase):
         doc = copy.deepcopy(self.doc)
         doc["forum"]["new_topics"] = doc["forum"]["active_topics"]
         violations = co.validasi(doc)
-        self.assertFalse(
-            any("forum.new_topics" in v for v in violations), violations)
+        self.assertFalse(any("forum.new_topics" in v for v in violations), violations)
         self.assertEqual(violations, [])
         # Kontras satu di atas batas: tepat satu pelanggaran baru.
         doc["forum"]["new_topics"] = doc["forum"]["active_topics"] + 1
         violations = co.validasi(doc)
         self.assertEqual(len(violations), len(co.validasi(self.doc)) + 1)
-        self.assertTrue(
-            any("forum.new_topics harus <=" in v for v in violations))
+        self.assertTrue(any("forum.new_topics harus <=" in v for v in violations))
 
     def test_tasking_manager_mutations(self):
-        self._tolak(lambda d: d["tasking_manager"].__setitem__("active_24h", 1.5),
-                    "tasking_manager.active_24h")
-        self._tolak(lambda d: d["tasking_manager"].__setitem__("projects", {}),
-                    "tasking_manager.projects harus list")
+        self._tolak(
+            lambda d: d["tasking_manager"].__setitem__("active_24h", 1.5),
+            "tasking_manager.active_24h",
+        )
+        self._tolak(
+            lambda d: d["tasking_manager"].__setitem__("projects", {}),
+            "tasking_manager.projects harus list",
+        )
 
     def test_osmose_mutations(self):
         def baseline_tanpa_compared(d):
@@ -798,18 +984,25 @@ class TestValidasiPopulatedSections(unittest.TestCase):
             d["osmose"]["compared_with"] = None
 
         self._tolak(baseline_tanpa_compared, "osmose.compared_with harus ada")
-        self._tolak(lambda d: d["osmose"].__setitem__("has_baseline", "ya"),
-                    "osmose.has_baseline harus bool")
-        self._tolak(lambda d: d["osmose"].__setitem__("total_open", -1),
-                    "osmose.total_open")
+        self._tolak(
+            lambda d: d["osmose"].__setitem__("has_baseline", "ya"),
+            "osmose.has_baseline harus bool",
+        )
+        self._tolak(
+            lambda d: d["osmose"].__setitem__("total_open", -1), "osmose.total_open"
+        )
         self._tolak(
             lambda d: d["osmose"]["top_open"][0].__setitem__("count", -1),
-            "osmose.top_open[0].count")
+            "osmose.top_open[0].count",
+        )
         self._tolak(
             lambda d: d["osmose"]["top_open"][0].__setitem__("change_24h", 1.5),
-            "osmose.top_open[0].change_24h harus int atau null")
-        self._tolak(lambda d: d["osmose"].__setitem__("top_open", {}),
-                    "osmose.top_open harus list")
+            "osmose.top_open[0].change_24h harus int atau null",
+        )
+        self._tolak(
+            lambda d: d["osmose"].__setitem__("top_open", {}),
+            "osmose.top_open harus list",
+        )
 
     def test_osmose_empty_dict_currently_passes_documented_gap(self):
         # Kesenjangan nyata (check_output.py:382-418): semua field osmose
@@ -822,29 +1015,34 @@ class TestValidasiPopulatedSections(unittest.TestCase):
     def test_trend_previous_new_mappers_mutation(self):
         self._tolak(
             lambda d: d["trend"]["previous"].__setitem__("new_mappers", -1),
-            "trend.previous.new_mappers")
+            "trend.previous.new_mappers",
+        )
         self._tolak(
             lambda d: d["trend"]["previous"].__setitem__("new_mappers", 1.5),
-            "trend.previous.new_mappers")
+            "trend.previous.new_mappers",
+        )
 
     def test_definition_days_mutations(self):
         for bad in (0, -1, "30", 30.0):
             with self.subTest(bad=bad):
                 self._tolak(
                     lambda d, v=bad: d["new_mappers"].__setitem__("definition_days", v),
-                    "new_mappers.definition_days")
+                    "new_mappers.definition_days",
+                )
 
     def test_organised_share_mutations(self):
         for bad in (True, float("nan"), float("inf"), 101, -1, "7.5"):
             with self.subTest(bad=bad):
                 self._tolak(
                     lambda d, v=bad: d["organised_editing"][0].__setitem__("share", v),
-                    "organised_editing[0].share")
+                    "organised_editing[0].share",
+                )
 
 
 # ---------------------------------------------------------------------------
 # E. check_output.main(argv)
 # ---------------------------------------------------------------------------
+
 
 class TestCheckOutputMain(unittest.TestCase):
     def setUp(self):
@@ -876,8 +1074,11 @@ class TestCheckOutputMain(unittest.TestCase):
     def test_nan_and_infinity_literals_rejected(self):
         # parse_constant=_tolak_konstanta (check_output.py:435) menolak
         # literal NaN/Infinity yang diterima json.load baku.
-        for teks in ('{"generated_at": NaN}', '{"generated_at": Infinity}',
-                     '{"generated_at": -Infinity}'):
+        for teks in (
+            '{"generated_at": NaN}',
+            '{"generated_at": Infinity}',
+            '{"generated_at": -Infinity}',
+        ):
             with self.subTest(teks=teks):
                 path = self.tmp / "nan.json"
                 path.write_text(teks, encoding="utf-8")
@@ -911,15 +1112,32 @@ class TestCheckOutputMain(unittest.TestCase):
 # F. Baseline Osmose dari osmose_snapshots.json v2
 # ---------------------------------------------------------------------------
 
+
 class TestOsmoseBaseline(_FrozenBuildStats, _TempCache):
     def _payload_level(self, level):
         payloads = {
-            1: {"errors_groups": [{"item": 1170, "class": 11701,
-                                   "title": "Highway intersecting building",
-                                   "menu": "Highway", "count": 150}]},
-            2: {"errors_groups": [{"item": 3030, "class": 303001,
-                                   "title": "Typo in tag", "menu": "Tag",
-                                   "count": 40}]},
+            1: {
+                "errors_groups": [
+                    {
+                        "item": 1170,
+                        "class": 11701,
+                        "title": "Highway intersecting building",
+                        "menu": "Highway",
+                        "count": 150,
+                    }
+                ]
+            },
+            2: {
+                "errors_groups": [
+                    {
+                        "item": 3030,
+                        "class": 303001,
+                        "title": "Typo in tag",
+                        "menu": "Tag",
+                        "count": 40,
+                    }
+                ]
+            },
             3: {"errors_groups": []},
         }
         return payloads[level]
@@ -932,16 +1150,24 @@ class TestOsmoseBaseline(_FrozenBuildStats, _TempCache):
 
     def test_baseline_24h_gives_numeric_change(self):
         t_base = bs.iso(FROZEN_NOW - timedelta(hours=24))
-        t_muda = bs.iso(FROZEN_NOW - timedelta(hours=5))       # <20 jam: bukan baseline
-        t_rusak = bs.iso(FROZEN_NOW - timedelta(hours=23))     # v2 tapi count float
-        t_lama = bs.iso(FROZEN_NOW - timedelta(hours=26))      # v1: dibuang
-        (self.tmp / "osmose_snapshots.json").write_text(json.dumps([
-            {"time": t_lama, "v": 1, "counts": {"1170/11701": 1}},
-            {"time": t_rusak, "v": 2, "counts": {"1170/11701": 1.5}},
-            {"time": t_muda, "v": 2, "counts": {"1170/11701": 999}},
-            {"time": t_base, "v": 2,
-             "counts": {"1170/11701": 100, "3030/303001": 50}},
-        ]), encoding="utf-8")
+        t_muda = bs.iso(FROZEN_NOW - timedelta(hours=5))  # <20 jam: bukan baseline
+        t_rusak = bs.iso(FROZEN_NOW - timedelta(hours=23))  # v2 tapi count float
+        t_lama = bs.iso(FROZEN_NOW - timedelta(hours=26))  # v1: dibuang
+        (self.tmp / "osmose_snapshots.json").write_text(
+            json.dumps(
+                [
+                    {"time": t_lama, "v": 1, "counts": {"1170/11701": 1}},
+                    {"time": t_rusak, "v": 2, "counts": {"1170/11701": 1.5}},
+                    {"time": t_muda, "v": 2, "counts": {"1170/11701": 999}},
+                    {
+                        "time": t_base,
+                        "v": 2,
+                        "counts": {"1170/11701": 100, "3030/303001": 50},
+                    },
+                ]
+            ),
+            encoding="utf-8",
+        )
         with mock.patch.object(bs, "get_json", side_effect=self._fake_get_json):
             hasil = _quiet(bs.fetch_osmose)
         assert hasil is not None
@@ -949,22 +1175,23 @@ class TestOsmoseBaseline(_FrozenBuildStats, _TempCache):
         self.assertEqual(hasil["compared_with"], t_base)
         self.assertEqual(hasil["total_open"], 190)
         baris = {f"{r['item']}/{r['class']}": r for r in hasil["top_open"]}
-        self.assertEqual(baris["1170/11701"]["change_24h"], 50)   # 150 - 100
+        self.assertEqual(baris["1170/11701"]["change_24h"], 50)  # 150 - 100
         self.assertEqual(baris["3030/303001"]["change_24h"], -10)  # 40 - 50
         # top_new hanya yang berubah positif
-        self.assertEqual([f"{r['item']}/{r['class']}" for r in hasil["top_new"]],
-                         ["1170/11701"])
+        self.assertEqual(
+            [f"{r['item']}/{r['class']}" for r in hasil["top_new"]], ["1170/11701"]
+        )
         # snapshot baru (v2, waktu NOW) ditambahkan; v1 & rusak tidak tertahan
         tersimpan = json.loads(
-            (self.tmp / "osmose_snapshots.json").read_text(encoding="utf-8"))
+            (self.tmp / "osmose_snapshots.json").read_text(encoding="utf-8")
+        )
         waktu = [s["time"] for s in tersimpan]
         self.assertIn(bs.iso(FROZEN_NOW), waktu)
         self.assertNotIn(t_lama, waktu)
         self.assertNotIn(t_rusak, waktu)
         snap_now = [s for s in tersimpan if s["time"] == bs.iso(FROZEN_NOW)][0]
         self.assertEqual(snap_now["v"], 2)
-        self.assertEqual(snap_now["counts"],
-                         {"1170/11701": 150, "3030/303001": 40})
+        self.assertEqual(snap_now["counts"], {"1170/11701": 150, "3030/303001": 40})
         # hasil baseline lolos validator sebagai seksi osmose populated
         doc = minimal_valid()
         doc["osmose"] = hasil
@@ -994,17 +1221,25 @@ class TestOsmoseBaseline(_FrozenBuildStats, _TempCache):
         # 24 jam); mutasi ke 21 jam menggugurkannya dan change_24h menjadi
         # None. Fixture lama (5/23-rusak/24/26 jam) tidak menyentuh batas ini.
         t20 = bs.iso(FROZEN_NOW - timedelta(hours=20))
-        (self.tmp / "osmose_snapshots.json").write_text(json.dumps([
-            {"time": t20, "v": 2,
-             "counts": {"1170/11701": 100, "3030/303001": 50}},
-        ]), encoding="utf-8")
+        (self.tmp / "osmose_snapshots.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "time": t20,
+                        "v": 2,
+                        "counts": {"1170/11701": 100, "3030/303001": 50},
+                    },
+                ]
+            ),
+            encoding="utf-8",
+        )
         with mock.patch.object(bs, "get_json", side_effect=self._fake_get_json):
             hasil = _quiet(bs.fetch_osmose)
         assert hasil is not None
         self.assertTrue(hasil["has_baseline"])
         self.assertEqual(hasil["compared_with"], t20)
         baris = {f"{r['item']}/{r['class']}": r for r in hasil["top_open"]}
-        self.assertEqual(baris["1170/11701"]["change_24h"], 50)   # 150 - 100
+        self.assertEqual(baris["1170/11701"]["change_24h"], 50)  # 150 - 100
         self.assertEqual(baris["3030/303001"]["change_24h"], -10)  # 40 - 50
 
 
@@ -1012,10 +1247,10 @@ class TestOsmoseBaseline(_FrozenBuildStats, _TempCache):
 # G. _apply_summary_entry: diskriminator by_minute kosong (M35)
 # ---------------------------------------------------------------------------
 
+
 class TestApplySummaryEntryEmptyByMinute(unittest.TestCase):
     def _akumulator(self):
-        actions = {a: bs.Counter()
-                   for a in ("create", "modify", "delete")}
+        actions = {a: bs.Counter() for a in ("create", "modify", "delete")}
         return actions, bs.Counter(), bs.Counter()
 
     def test_empty_by_minute_applies_nothing_and_returns_zero(self):
@@ -1029,7 +1264,11 @@ class TestApplySummaryEntryEmptyByMinute(unittest.TestCase):
             entri,
             bs.iso(FROZEN_NOW - timedelta(hours=24))[:16],
             bs.iso(FROZEN_NOW)[:16],
-            actions, cs_counter, tags, hours)
+            actions,
+            cs_counter,
+            tags,
+            hours,
+        )
         self.assertEqual(hasil, 0)
         for a in ("create", "modify", "delete"):
             self.assertEqual(actions[a], bs.Counter(), a)
@@ -1046,7 +1285,10 @@ class TestApplySummaryEntryEmptyByMinute(unittest.TestCase):
             entri,
             bs.iso(FROZEN_NOW - timedelta(hours=24))[:16],
             bs.iso(FROZEN_NOW)[:16],
-            actions, cs_counter, tags)
+            actions,
+            cs_counter,
+            tags,
+        )
         self.assertEqual(hasil, 5)
         self.assertEqual(actions["create"]["node"], 5)
         self.assertEqual(cs_counter["create"], 5)

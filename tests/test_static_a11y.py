@@ -180,18 +180,14 @@ class TestStaticHtmlContract(unittest.TestCase):
         levels = self.doc.headings
         self.assertTrue(levels, "halaman wajib punya heading")
         self.assertEqual(levels[0], 1, "heading pertama harus h1")
-        for prev, cur in zip(levels, levels[1:]):
-            self.assertLessEqual(
-                cur - prev, 1, f"lompatan heading h{prev} -> h{cur}"
-            )
+        for prev, cur in zip(levels, levels[1:], strict=False):
+            self.assertLessEqual(cur - prev, 1, f"lompatan heading h{prev} -> h{cur}")
 
     def test_every_button_named(self):
         self.assertTrue(self.doc.buttons, "halaman wajib punya tombol")
         for b in self.doc.buttons:
             named = bool(b["text"]) or bool(b["attrs"].get("aria-label", "").strip())
-            self.assertTrue(
-                named, f"tombol tanpa nama teks/aria-label: {b['attrs']}"
-            )
+            self.assertTrue(named, f"tombol tanpa nama teks/aria-label: {b['attrs']}")
 
     def test_lucide_icons_hidden_from_at(self):
         self.assertTrue(self.doc.lucide_icons)
@@ -274,9 +270,7 @@ class TestCssTokensContrast(unittest.TestCase):
 
     def test_warning_text_on_warning_container(self):
         # .tag.warn / .tag.lvl-* di atas --color-warning-container.
-        self.assertContrast(
-            "--color-warning-text", "--color-warning-container", 4.5
-        )
+        self.assertContrast("--color-warning-text", "--color-warning-container", 4.5)
 
     def test_error_text_on_white(self):
         self.assertContrast("--color-error", "--color-white", 4.5)

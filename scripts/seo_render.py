@@ -32,7 +32,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from xml.sax.saxutils import escape as xml_escape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -82,7 +82,7 @@ def dari_remote_origin():
         url = subprocess.check_output(
             ["git", "remote", "get-url", "origin"], text=True, cwd=ROOT
         ).strip()
-    except Exception:
+    except Exception:  # noqa: BLE001 - git tak tersedia: URL situs tak terdeteksi
         return ""
     m = re.search(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?$", url)
     if not m:
@@ -99,12 +99,14 @@ def generated_at():
         # tidak menyuntik markup ke dalam <lastmod> sitemap.
         if isinstance(nilai, str) and POLA_WAKTU.match(nilai.strip()):
             return nilai.strip()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - data tak terbaca: jatuh ke waktu kini
         alasan = str(e)
     detail = f" ({alasan})" if alasan else " (kosong)"
-    print(f"  ! PERINGATAN: generated_at tidak tersedia{detail}; menggunakan waktu kini untuk lastmod",
-          file=sys.stderr)
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    print(
+        f"  ! PERINGATAN: generated_at tidak tersedia{detail}; menggunakan waktu kini untuk lastmod",
+        file=sys.stderr,
+    )
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def simpan(nama, teks):
@@ -221,7 +223,9 @@ def main():
     if verifikasi:
         print("Verifikasi Google Search Console distempel")
     else:
-        print("Verifikasi Google Search Console dilewati (GOOGLE_SITE_VERIFICATION kosong)")
+        print(
+            "Verifikasi Google Search Console dilewati (GOOGLE_SITE_VERIFICATION kosong)"
+        )
 
 
 if __name__ == "__main__":

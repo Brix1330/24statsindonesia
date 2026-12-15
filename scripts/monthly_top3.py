@@ -24,7 +24,7 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MONTHLY_DIR = os.path.join(ROOT, "cache", "monthly")
@@ -220,7 +220,7 @@ def build_html(template_text, top3, month_upper, footer_site, bg_uri):
         "{{FOOTER_NOTE}}": "Dari jumlah perubahan objek · Terima kasih sudah memetakan!",
     }
     slots = ["WINNER", "SECOND", "THIRD"]
-    for slot, row in zip(slots, top3):
+    for slot, row in zip(slots, top3, strict=False):
         values[f"{{{{{slot}_NAME}}}}"] = html.escape(row["name"])
         values[f"{{{{{slot}_CHANGES}}}}"] = fmt(row["changes"])
         values[f"{{{{{slot}_CHANGESETS}}}}"] = fmt(row["changesets"])
@@ -269,7 +269,7 @@ def build_notes(top3, month_title, present_days, total_days, url, image_url=None
     medals = ["🥇", "🥈", "🥉"]
     for i, r in enumerate(top3[:3], 1):
         lines.append(
-            f"| {medals[i-1]} {i} | {md_name(r['name'])} | {fmt(r['changes'])} | "
+            f"| {medals[i - 1]} {i} | {md_name(r['name'])} | {fmt(r['changes'])} | "
             f"{fmt(r['changesets'])} | {fmt(r['added'])} |"
         )
     lines += [
@@ -305,7 +305,7 @@ def main():
     )
     args = parser.parse_args()
 
-    now_wib = datetime.now(timezone.utc).astimezone(WIB)
+    now_wib = datetime.now(UTC).astimezone(WIB)
     if args.month:
         year, month = parse_month_id(args.month)
     else:
@@ -351,7 +351,11 @@ def main():
     with open(os.path.join(args.out_dir, "notes.md"), "w", encoding="utf-8") as f:
         f.write(
             build_notes(
-                top3, month_title, len(snapshots), total_days, url,
+                top3,
+                month_title,
+                len(snapshots),
+                total_days,
+                url,
                 image_url=release_image_url(month_id),
             )
         )

@@ -5,7 +5,7 @@ setlocal EnableDelayedExpansion
 :: 24jam OSM Indonesia - Top 3 Mapper bulanan (Windows)
 :: ============================================================
 :: Skrip ini:
-::   [1/4] Memeriksa Python (>= 3.9)
+::   [1/4] Memeriksa Python (>= 3.14)
 ::   [2/4] Pilih bulan target (Enter = bulan WIB sebelumnya)
 ::         Ketik "demo" untuk bulan contoh sintetis (31 hari palsu,
 ::         aman untuk melihat tampilan tanpa data asli)
@@ -41,7 +41,7 @@ if errorlevel 1 (
         echo.
         echo ERROR: Python tidak ditemukan.
         echo.
-        echo Silakan install Python 3.9+ dari https://www.python.org/downloads/
+        echo Silakan install Python 3.14+ dari https://www.python.org/downloads/
         echo Penting: centang "Add Python to PATH" saat instalasi.
         echo.
         pause
@@ -53,10 +53,10 @@ if errorlevel 1 (
     set "PYTHON=py -3"
 )
 
-!PYTHON! -c "import sys; sys.exit(0 if sys.version_info >= (3,9) else 1)" >nul 2>&1
+!PYTHON! -c "import sys; sys.exit(0 if sys.version_info >= (3,14) else 1)" >nul 2>&1
 if errorlevel 1 (
     echo.
-    echo ERROR: Python 3.9+ diperlukan. Versi terdeteksi:
+    echo ERROR: Python 3.14+ diperlukan. Versi terdeteksi:
     !PYTHON! --version
     echo.
     pause

@@ -18,11 +18,11 @@ import sys
 import tempfile
 import types
 import unittest
-from datetime import datetime as _dt
 from collections import Counter
 from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from datetime import datetime as _dt
 from pathlib import Path
 from unittest import mock
 
@@ -142,7 +142,7 @@ def _gz(xml_text):
     return gzip.compress(xml_text.encode("utf-8"))
 
 
-FROZEN_NOW = datetime(2026, 12, 15, 12, 0, 0, tzinfo=timezone.utc)
+FROZEN_NOW = datetime(2026, 12, 15, 12, 0, 0, tzinfo=UTC)
 FROZEN_START = FROZEN_NOW - timedelta(hours=24)
 
 
@@ -284,12 +284,16 @@ class TestValidasi(unittest.TestCase):
         self.doc["summary"]["changesets_without_diff"] = 99
         self.assertEqual(
             co.validasi(self.doc),
-            ["summary.changesets_without_diff harus <= summary.changesets "
-             "(sekarang: 99 > 3)"],
+            [
+                "summary.changesets_without_diff harus <= summary.changesets "
+                "(sekarang: 99 > 3)"
+            ],
         )
 
     def test_changesets_without_diff_equal_changesets_passes(self):
-        self.doc["summary"]["changesets_without_diff"] = self.doc["summary"]["changesets"]
+        self.doc["summary"]["changesets_without_diff"] = self.doc["summary"][
+            "changesets"
+        ]
         self.assertEqual(co.validasi(self.doc), [])
 
     def test_action_total_mismatch_rejected(self):
@@ -301,8 +305,10 @@ class TestValidasi(unittest.TestCase):
         self.doc["trend"]["daily"][6]["changes"] += 1
         self.assertEqual(
             co.validasi(self.doc),
-            ["actions.create.total harus sama dengan node+way+relation "
-             "(sekarang: 4 != 3)"],
+            [
+                "actions.create.total harus sama dengan node+way+relation "
+                "(sekarang: 4 != 3)"
+            ],
         )
 
     def test_summary_changes_mismatch_rejected(self):
@@ -311,16 +317,12 @@ class TestValidasi(unittest.TestCase):
         self.doc["actions"]["create"]["node"] += 5
         self.doc["actions"]["create"]["total"] += 5
         violations = co.validasi(self.doc)
-        self.assertTrue(
-            any("summary.changes" in v for v in violations), violations
-        )
+        self.assertTrue(any("summary.changes" in v for v in violations), violations)
 
     def test_float_action_counts_rejected(self):
         self.doc["actions"]["modify"]["node"] = 4.0
         violations = co.validasi(self.doc)
-        self.assertTrue(
-            any("actions.modify.node" in v for v in violations), violations
-        )
+        self.assertTrue(any("actions.modify.node" in v for v in violations), violations)
 
     def test_window_not_24h_rejected(self):
         self.doc["window"]["start"] = "2026-12-14T12:00:01Z"
@@ -331,9 +333,7 @@ class TestValidasi(unittest.TestCase):
         self.doc["generated_at"] = "2026-12-15T13:00:00Z"
         self.doc["trend"]["daily"][6]["time"] = "2026-12-15T13:00:00Z"
         violations = co.validasi(self.doc)
-        self.assertTrue(
-            any("window.end" in v for v in violations), violations
-        )
+        self.assertTrue(any("window.end" in v for v in violations), violations)
 
     def test_wrong_section_types_rejected(self):
         cases = [
@@ -352,16 +352,12 @@ class TestValidasi(unittest.TestCase):
                 doc = minimal_valid()
                 doc[key] = bad
                 violations = co.validasi(doc)
-                self.assertTrue(
-                    any(key in v for v in violations), (key, violations)
-                )
+                self.assertTrue(any(key in v for v in violations), (key, violations))
 
     def test_trend_daily_must_be_seven(self):
         self.doc["trend"]["daily"] = self.doc["trend"]["daily"][:6]
         violations = co.validasi(self.doc)
-        self.assertTrue(
-            any("trend.daily" in v for v in violations), violations
-        )
+        self.assertTrue(any("trend.daily" in v for v in violations), violations)
 
     def test_trend_mixed_none_and_int_rejected(self):
         self.doc["trend"]["daily"][0]["contributors"] = 5  # sisanya None
@@ -375,8 +371,10 @@ class TestValidasi(unittest.TestCase):
         self.doc["trend"]["daily"][6]["contributors"] += 1
         self.assertEqual(
             co.validasi(self.doc),
-            ["trend.daily[6].contributors harus sama dengan summary.contributors "
-             "(sekarang: 3 != 2)"],
+            [
+                "trend.daily[6].contributors harus sama dengan summary.contributors "
+                "(sekarang: 3 != 2)"
+            ],
         )
 
     def test_trend_create_crosscheck_pinned(self):
@@ -438,11 +436,17 @@ class TestBoundaries(unittest.TestCase):
                 "coordinates": [[[999, -5], [101, -5], [101, -4], [999, -5]]],
             },
         }
-        payload = json.dumps({"type": "FeatureCollection", "features": [bad_type, good, bad_coord]}).encode()
+        payload = json.dumps(
+            {"type": "FeatureCollection", "features": [bad_type, good, bad_coord]}
+        ).encode()
         with tempfile.TemporaryDirectory() as td:
             path = str(Path(td) / "provinces.geojson")
-            with mock.patch.object(bs, "get_json", return_value={"gjDownloadURL": "http://x/g.json"}), \
-                    mock.patch.object(bs, "http_get", return_value=payload):
+            with (
+                mock.patch.object(
+                    bs, "get_json", return_value={"gjDownloadURL": "http://x/g.json"}
+                ),
+                mock.patch.object(bs, "http_get", return_value=payload),
+            ):
                 regions = _quiet(bs.load_boundaries, path, "http://api", "provinsi")
             self.assertEqual([r["name"] for r in regions], ["Jawa Barat"])
             self.assertTrue(Path(path).exists())
@@ -461,8 +465,12 @@ class TestBoundaries(unittest.TestCase):
         payload = json.dumps(bad_only).encode()
         with tempfile.TemporaryDirectory() as td:
             path = str(Path(td) / "provinces.geojson")
-            with mock.patch.object(bs, "get_json", return_value={"gjDownloadURL": "http://x/g.json"}), \
-                    mock.patch.object(bs, "http_get", return_value=payload):
+            with (
+                mock.patch.object(
+                    bs, "get_json", return_value={"gjDownloadURL": "http://x/g.json"}
+                ),
+                mock.patch.object(bs, "http_get", return_value=payload),
+            ):
                 with self.assertRaises(RuntimeError) as ctx:
                     _quiet(bs.load_boundaries, path, "http://api", "provinsi")
             self.assertEqual(
@@ -480,7 +488,9 @@ class TestBoundaries(unittest.TestCase):
 class TestFetchChangesets(_FrozenBuildStats):
     def test_stuck_paging_raises(self):
         batch = [{"id": i + 1, "created_at": bs.iso(bs.NOW)} for i in range(100)]
-        with mock.patch.object(bs, "get_json", return_value={"changesets": copy.deepcopy(batch)}):
+        with mock.patch.object(
+            bs, "get_json", return_value={"changesets": copy.deepcopy(batch)}
+        ):
             with self.assertRaises(RuntimeError) as ctx:
                 _quiet(bs.fetch_changesets)
         # Paging macet memecah bbox sampai kedalaman 5 lalu gagal total.
@@ -494,7 +504,11 @@ class TestFetchChangesets(_FrozenBuildStats):
             calls["n"] += 1
             created = bs.iso(bs.NOW - timedelta(minutes=calls["n"]))
             base = calls["n"] * 1000
-            return {"changesets": [{"id": base + j, "created_at": created} for j in range(100)]}
+            return {
+                "changesets": [
+                    {"id": base + j, "created_at": created} for j in range(100)
+                ]
+            }
 
         with mock.patch.object(bs, "get_json", side_effect=fake_get_json):
             with self.assertRaises(RuntimeError) as ctx:
@@ -573,9 +587,7 @@ class TestSummarizeDiff(unittest.TestCase):
 
     def test_delete_tags_excluded(self):
         summ = bs.summarize_diff(_gz(_parity_xml()), {111, 444})
-        self.assertEqual(
-            summ["444"]["by_minute"]["2026-12-15T12:00"]["tags"], {}
-        )
+        self.assertEqual(summ["444"]["by_minute"]["2026-12-15T12:00"]["tags"], {})
         self.assertEqual(summ["444"]["tags"], {})
 
     def test_value_keys_expand_plain_keys_stay(self):
@@ -623,8 +635,11 @@ class TestSummaryFormatAndLoad(_TempCache):
             '<node id="1" changeset="7" timestamp="2026-12-15T10:00:00Z"/>'
             "</create></osmChange>"
         )
-        with _freeze_sleep(), mock.patch.object(bs, "current_hour_seq", return_value=latest), \
-                mock.patch.object(bs, "http_get", return_value=xml):
+        with (
+            _freeze_sleep(),
+            mock.patch.object(bs, "current_hour_seq", return_value=latest),
+            mock.patch.object(bs, "http_get", return_value=xml),
+        ):
             summaries = _quiet(bs.load_hour_summaries, {7})
         # Pin kontrak: 25 jam (latest-24..latest) di load_hour_summaries.
         self.assertEqual(len(summaries), 25)  # pin kontrak
@@ -647,8 +662,11 @@ class TestSummaryFormatAndLoad(_TempCache):
                 return b"bukan gzip"
             return xml
 
-        with _freeze_sleep(), mock.patch.object(bs, "current_hour_seq", return_value=latest), \
-                mock.patch.object(bs, "http_get", side_effect=fake_http_get):
+        with (
+            _freeze_sleep(),
+            mock.patch.object(bs, "current_hour_seq", return_value=latest),
+            mock.patch.object(bs, "http_get", side_effect=fake_http_get),
+        ):
             with self.assertRaises(RuntimeError) as ctx:
                 _quiet(bs.load_hour_summaries, {7})
         self.assertIn(str(latest), str(ctx.exception))
@@ -667,8 +685,11 @@ class TestSummaryFormatAndLoad(_TempCache):
                 raise OSError("jaringan putus")
             return xml
 
-        with _freeze_sleep(), mock.patch.object(bs, "current_hour_seq", return_value=latest), \
-                mock.patch.object(bs, "http_get", side_effect=fake_http_get):
+        with (
+            _freeze_sleep(),
+            mock.patch.object(bs, "current_hour_seq", return_value=latest),
+            mock.patch.object(bs, "http_get", side_effect=fake_http_get),
+        ):
             with self.assertRaises(RuntimeError) as ctx:
                 _quiet(bs.load_hour_summaries, {7})
         self.assertIn(str(latest), str(ctx.exception))
@@ -759,7 +780,16 @@ class TestApplySummaryEntry(unittest.TestCase):
         # Batas jendela inklusif: start_min <= minute <= end_min.
         for menit, harus in ((self.start_min, 2), (self.end_min, 3)):
             with self.subTest(menit=menit):
-                entry = {"by_minute": {menit: {"create": {"node": harus}, "modify": {}, "delete": {}, "tags": {}}}}
+                entry = {
+                    "by_minute": {
+                        menit: {
+                            "create": {"node": harus},
+                            "modify": {},
+                            "delete": {},
+                            "tags": {},
+                        }
+                    }
+                }
                 total, actions, _, _ = self._apply(entry)
                 self.assertEqual(total, harus)
                 self.assertEqual(actions["create"]["node"], harus)
@@ -767,7 +797,16 @@ class TestApplySummaryEntry(unittest.TestCase):
     def test_bucket_one_minute_outside_excluded(self):
         for menit in ("2026-12-14T11:59", "2026-12-15T12:01"):
             with self.subTest(menit=menit):
-                entry = {"by_minute": {menit: {"create": {"node": 5}, "modify": {}, "delete": {}, "tags": {}}}}
+                entry = {
+                    "by_minute": {
+                        menit: {
+                            "create": {"node": 5},
+                            "modify": {},
+                            "delete": {},
+                            "tags": {},
+                        }
+                    }
+                }
                 total, actions, _, _ = self._apply(entry)
                 self.assertEqual(total, 0)
                 self.assertEqual(sum(actions["create"].values()), 0)
@@ -775,7 +814,10 @@ class TestApplySummaryEntry(unittest.TestCase):
     def test_legacy_last_equal_start_min_applied(self):
         # Filter kasar format lama: last[:16] < start_min -> buang; == ikut.
         entry = {
-            "create": {"node": 2}, "modify": {}, "delete": {}, "tags": {},
+            "create": {"node": 2},
+            "modify": {},
+            "delete": {},
+            "tags": {},
             "last": "2026-12-14T12:00:00Z",
         }
         total, actions, _, _ = self._apply(entry)
@@ -855,7 +897,10 @@ class TestParityHeadReference(unittest.TestCase):
 
     def test_old_format_strip_by_minute_same_in_window_total(self):
         summ = bs.summarize_diff(_gz(_parity_xml()), {111})
-        legacy = {k: {f: v for f, v in entry.items() if f != "by_minute"} for k, entry in summ.items()}
+        legacy = {
+            k: {f: v for f, v in entry.items() if f != "by_minute"}
+            for k, entry in summ.items()
+        }
         # Format lama menyaring kasar via `last`: entry 111 punya elemen
         # out-of-window (2026-12-16) sehingga `last` sesudah jendela -> tetap
         # diterapkan penuh oleh filter kasar. Total harus sama dengan total
@@ -937,8 +982,8 @@ class TestFrozenRestore(unittest.TestCase):
 
         palsu = Aneh("bs_palsu")
         gagal["sekali"] = False
-        palsu.NOW = _dt(2000, 1, 1, tzinfo=timezone.utc)
-        palsu.START = _dt(1999, 1, 1, tzinfo=timezone.utc)
+        palsu.NOW = _dt(2000, 1, 1, tzinfo=UTC)
+        palsu.START = _dt(1999, 1, 1, tzinfo=UTC)
         palsu.time = bs.time
         gagal["sekali"] = True
         now_sebelum, start_sebelum, sleep_sebelum = bs.NOW, bs.START, bs.time.sleep
@@ -991,8 +1036,16 @@ class TestOsmose(_FrozenBuildStats, _TempCache):
                 {"item": 107, "class": 1007, "title": 123, "count": 9},
             ]
         }
-        payload2 = {"errors_groups": [{"item": 200, "class": 2001, "title": "C", "menu": "N", "count": 4}]}
-        with mock.patch.object(bs, "get_json", side_effect=self._stub_levels(payload1, payload2, {"errors_groups": []})):
+        payload2 = {
+            "errors_groups": [
+                {"item": 200, "class": 2001, "title": "C", "menu": "N", "count": 4}
+            ]
+        }
+        with mock.patch.object(
+            bs,
+            "get_json",
+            side_effect=self._stub_levels(payload1, payload2, {"errors_groups": []}),
+        ):
             result = _quiet(bs.fetch_osmose)
         self.assertIsNotNone(result)
         assert result is not None
@@ -1001,8 +1054,16 @@ class TestOsmose(_FrozenBuildStats, _TempCache):
         self.assertEqual(counts, {100: 7, 101: 3, 200: 4})
 
     def test_malformed_payload_level_failed_others_ok(self):
-        good = {"errors_groups": [{"item": 100, "class": 1001, "title": "A", "menu": "M", "count": 1}]}
-        with mock.patch.object(bs, "get_json", side_effect=self._stub_levels(good, ["bukan-dict"], {"errors_groups": []})):
+        good = {
+            "errors_groups": [
+                {"item": 100, "class": 1001, "title": "A", "menu": "M", "count": 1}
+            ]
+        }
+        with mock.patch.object(
+            bs,
+            "get_json",
+            side_effect=self._stub_levels(good, ["bukan-dict"], {"errors_groups": []}),
+        ):
             result = _quiet(bs.fetch_osmose)
         self.assertIsNotNone(result)
         assert result is not None
@@ -1011,12 +1072,16 @@ class TestOsmose(_FrozenBuildStats, _TempCache):
 
     def test_all_levels_failed_returns_none(self):
         boom = OSError("down")
-        with mock.patch.object(bs, "get_json", side_effect=self._stub_levels(boom, boom, boom)):
+        with mock.patch.object(
+            bs, "get_json", side_effect=self._stub_levels(boom, boom, boom)
+        ):
             self.assertIsNone(_quiet(bs.fetch_osmose))
 
     def test_all_empty_valid_levels_returns_none_no_snapshot(self):
         empty = {"errors_groups": []}
-        with mock.patch.object(bs, "get_json", side_effect=self._stub_levels(empty, empty, empty)):
+        with mock.patch.object(
+            bs, "get_json", side_effect=self._stub_levels(empty, empty, empty)
+        ):
             self.assertIsNone(_quiet(bs.fetch_osmose))
         self.assertFalse((self.tmp / "osmose_snapshots.json").exists())
 

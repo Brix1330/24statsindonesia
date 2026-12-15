@@ -5,7 +5,7 @@ setlocal EnableDelayedExpansion
 :: 24hoursosmstatsindonesia - Jalankan server lokal (Windows)
 :: ============================================================
 :: Skrip ini:
-::   [1/4] Memeriksa Python (>= 3.9)
+::   [1/4] Memeriksa Python (>= 3.14)
 ::   [2/4] Pilih data (menu interaktif, default: 2 jika data.json ada, else 1)
 ::   [3/4] Bangun data (hanya pilihan 1: unduh & proses dari OSM ke site\data.json)
 ::         Pertama kali ~15-30 menit (cache dibangun). Berikutnya jauh lebih cepat.
@@ -53,7 +53,7 @@ if errorlevel 1 (
         echo.
         echo ERROR: Python tidak ditemukan.
         echo.
-        echo Silakan install Python 3.9+ dari https://www.python.org/downloads/
+        echo Silakan install Python 3.14+ dari https://www.python.org/downloads/
         echo Penting: centang "Add Python to PATH" saat instalasi.
         echo.
         pause
@@ -65,11 +65,11 @@ if errorlevel 1 (
     set "PYTHON=py -3"
 )
 
-:: Verify version >= 3.9
-!PYTHON! -c "import sys; sys.exit(0 if sys.version_info >= (3,9) else 1)" >nul 2>&1
+:: Verify version >= 3.14
+!PYTHON! -c "import sys; sys.exit(0 if sys.version_info >= (3,14) else 1)" >nul 2>&1
 if errorlevel 1 (
     echo.
-    echo ERROR: Python 3.9+ diperlukan. Versi terdeteksi:
+    echo ERROR: Python 3.14+ diperlukan. Versi terdeteksi:
     !PYTHON! --version
     echo.
     pause

@@ -18,7 +18,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "site", "data.json")
@@ -81,10 +81,18 @@ def build_message(d, site_url):
     ]
 
     if _is_number(s.get("contributors")) and _is_number(s.get("changesets")):
-        lines.append(f"👥 {fmt(s.get('contributors'))} kontributor · {fmt(s.get('changesets'))} changeset")
+        lines.append(
+            f"👥 {fmt(s.get('contributors'))} kontributor · {fmt(s.get('changesets'))} changeset"
+        )
 
-    if _is_number(create.get("total")) and _is_number(modify.get("total")) and _is_number(delete.get("total")):
-        lines.append(f"➕ {fmt(create.get('total'))} dibuat · ✏️ {fmt(modify.get('total'))} diubah · 🗑 {fmt(delete.get('total'))} dihapus")
+    if (
+        _is_number(create.get("total"))
+        and _is_number(modify.get("total"))
+        and _is_number(delete.get("total"))
+    ):
+        lines.append(
+            f"➕ {fmt(create.get('total'))} dibuat · ✏️ {fmt(modify.get('total'))} diubah · 🗑 {fmt(delete.get('total'))} dihapus"
+        )
 
     new_count = new_mappers.get("count")
     if _is_number(new_count):
@@ -97,7 +105,11 @@ def build_message(d, site_url):
                 break
             if isinstance(item, dict):
                 val = item.get(field)
-                if isinstance(val, (str, int, float)) and not isinstance(val, bool) and (not isinstance(val, float) or math.isfinite(val)):
+                if (
+                    isinstance(val, (str, int, float))
+                    and not isinstance(val, bool)
+                    and (not isinstance(val, float) or math.isfinite(val))
+                ):
                     text = str(val).strip()
                     if text:
                         names.append(e(text))
@@ -114,7 +126,9 @@ def build_message(d, site_url):
         lines.append(f"🏅 Kontributor teraktif: {', '.join(top)}")
     notes = _as_dict(d.get("notes"))
     if _is_number(notes.get("opened")) and _is_number(notes.get("closed")):
-        lines.append(f"📝 Catatan peta: {fmt(notes.get('opened'))} baru, {fmt(notes.get('closed'))} selesai")
+        lines.append(
+            f"📝 Catatan peta: {fmt(notes.get('opened'))} baru, {fmt(notes.get('closed'))} selesai"
+        )
     forum = _as_dict(d.get("forum"))
     if _is_number(forum.get("active_topics")):
         lines.append(f"💬 Topik forum aktif: {fmt(forum.get('active_topics'))}")
@@ -124,7 +138,10 @@ def build_message(d, site_url):
     if _is_number(new_count) and new_count:
         lines += ["", "Ada mapper baru. Yuk sapa mereka lewat halaman statistik 👇"]
     if site_url:
-        lines += ["", f'<a href="{e(site_url, quote=True)}">Lihat statistik lengkap</a>']
+        lines += [
+            "",
+            f'<a href="{e(site_url, quote=True)}">Lihat statistik lengkap</a>',
+        ]
     cleaned = []
     for line in lines:
         if not line and cleaned and not cleaned[-1]:
@@ -144,7 +161,7 @@ def main():
 
     hour = int(os.environ.get("TELEGRAM_HOUR_UTC", "0"))
     force = os.environ.get("FORCE_TELEGRAM") == "1"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if not force and now.hour != hour:
         print(f"Bukan jam kirim (sekarang {now.hour} UTC, jadwal {hour} UTC), lewati.")
         return
@@ -157,13 +174,17 @@ def main():
 
     url = site_url()
 
-    body = urllib.parse.urlencode({
-        "chat_id": chat,
-        "text": build_message(d, url),
-        "parse_mode": "HTML",
-        "disable_web_page_preview": "true",
-    }).encode()
-    req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=body)
+    body = urllib.parse.urlencode(
+        {
+            "chat_id": chat,
+            "text": build_message(d, url),
+            "parse_mode": "HTML",
+            "disable_web_page_preview": "true",
+        }
+    ).encode()
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/sendMessage", data=body
+    )
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             print("Terkirim:", json.loads(r.read()).get("ok"))

@@ -22,25 +22,24 @@ import time
 import unittest
 import urllib.error
 import urllib.request
-from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest import mock
 
 # Helper bersama dari suite regresi (sys.path sudah ditangani di sana).
 sys.path.insert(0, ".")
-from tests.test_regression import (  # noqa: E402
-    _FrozenBuildStats,
-    _TempCache,
+import build_stats as bs
+import check_output as co
+
+from tests.test_regression import (
     _freeze_sleep,
+    _FrozenBuildStats,
     _gz,
     _quiet,
+    _TempCache,
 )
 
-import build_stats as bs  # noqa: E402
-import check_output as co  # noqa: E402
-
-FROZEN_NOW = datetime(2026, 12, 15, 12, 0, 0, tzinfo=timezone.utc)
+FROZEN_NOW = datetime(2026, 12, 15, 12, 0, 0, tzinfo=UTC)
 FROZEN_START = FROZEN_NOW - timedelta(hours=24)
 
 
@@ -64,10 +63,10 @@ class _FakeResponse:
 
     def read(self, size=-1):
         if size is None or size < 0:
-            chunk = self._body[self._pos:]
+            chunk = self._body[self._pos :]
             self._pos = len(self._body)
             return chunk
-        chunk = self._body[self._pos:self._pos + size]
+        chunk = self._body[self._pos : self._pos + size]
         self._pos += len(chunk)
         return chunk
 
@@ -186,7 +185,9 @@ class TestHttpGet(_FrozenBuildStats):
         self.assertIn("unduh 10%", err.getvalue())  # progres per 10% dicetak
 
         def short_open(req, timeout=None, **kw):
-            return _FakeResponse(b"y" * 100, headers={"Content-Length": str(len(payload))})
+            return _FakeResponse(
+                b"y" * 100, headers={"Content-Length": str(len(payload))}
+            )
 
         with mock.patch.object(bs.urllib.request, "urlopen", side_effect=short_open):
             with self.assertRaises(http.client.IncompleteRead):
@@ -263,30 +264,48 @@ class TestHourSeq(_FrozenBuildStats):
 
 
 def _user_payload(uid):
-    return {"users": [{"user": {
-        "id": uid,
-        "display_name": f"Mapper{uid}",
-        "account_created": "2026-01-01T00:00:00Z",
-        "changesets": {"count": uid},
-    }}]}
+    return {
+        "users": [
+            {
+                "user": {
+                    "id": uid,
+                    "display_name": f"Mapper{uid}",
+                    "account_created": "2026-01-01T00:00:00Z",
+                    "changesets": {"count": uid},
+                }
+            }
+        ]
+    }
 
 
 class TestFetchUsers(_FrozenBuildStats):
     def test_success_mapping_shape(self):
         def fake(url, **kw):
-            return {"users": [
-                {"user": {"id": 7, "display_name": "Ada",
-                         "account_created": "2025-05-05T00:00:00Z",
-                         "changesets": {"count": 42}}},
-                {"user": {"id": 8}},  # tanpa display_name/changesets
-                {"user": {"id": 9, "display_name": "", "changesets": "aneh"}},
-            ]}
+            return {
+                "users": [
+                    {
+                        "user": {
+                            "id": 7,
+                            "display_name": "Ada",
+                            "account_created": "2025-05-05T00:00:00Z",
+                            "changesets": {"count": 42},
+                        }
+                    },
+                    {"user": {"id": 8}},  # tanpa display_name/changesets
+                    {"user": {"id": 9, "display_name": "", "changesets": "aneh"}},
+                ]
+            }
 
         with mock.patch.object(bs, "get_json", side_effect=fake):
             users = _quiet(bs.fetch_users, [7, 8, 9])
-        self.assertEqual(users[7], {"name": "Ada",
-                                    "account_created": "2025-05-05T00:00:00Z",
-                                    "changesets_total": 42})
+        self.assertEqual(
+            users[7],
+            {
+                "name": "Ada",
+                "account_created": "2025-05-05T00:00:00Z",
+                "changesets_total": 42,
+            },
+        )
         self.assertEqual(users[8]["name"], "8")  # fallback str(uid)
         self.assertIsNone(users[8]["changesets_total"])
         self.assertEqual(users[9]["name"], "9")  # display_name kosong -> str(uid)
@@ -305,7 +324,9 @@ class TestFetchUsers(_FrozenBuildStats):
             users = _quiet(bs.fetch_users, range(1, 1001))
         self.assertEqual(len(calls), 10)
         self.assertEqual(len(users), 1000)
-        self.assertTrue(all(c.startswith(f"{bs.OSM_API}/users.json?users=") for c in calls))
+        self.assertTrue(
+            all(c.startswith(f"{bs.OSM_API}/users.json?users=") for c in calls)
+        )
 
     def _chunk_fake(self, fail_chunks):
         """Fake get_json yang gagal (OSError) pada chunk bernomor tertentu."""
@@ -336,13 +357,15 @@ class TestFetchUsers(_FrozenBuildStats):
                 _quiet(bs.fetch_users, range(1, 1001))
 
     def test_malformed_items_skipped(self):
-        payload = {"users": [
-            "bukan-dict",
-            {"user": "bukan-dict"},
-            {"user": {"id": None}},
-            {"tanpa_user": True},
-            {"user": {"id": 5, "display_name": "Lima"}},
-        ]}
+        payload = {
+            "users": [
+                "bukan-dict",
+                {"user": "bukan-dict"},
+                {"user": {"id": None}},
+                {"tanpa_user": True},
+                {"user": {"id": 5, "display_name": "Lima"}},
+            ]
+        }
         err = io.StringIO()
         with mock.patch.object(bs, "get_json", return_value=payload):
             with redirect_stderr(err):
@@ -393,7 +416,7 @@ def _topic(tid, **kw):
         "id": tid,
         "slug": f"topik-{tid}",
         "title": f"Judul {tid}",
-        "created_at": "2026-12-15T06:00:00Z",     # di dalam jendela beku
+        "created_at": "2026-12-15T06:00:00Z",  # di dalam jendela beku
         "last_posted_at": "2026-12-15T10:00:00Z",  # di dalam jendela beku
         "bumped_at": "2026-12-15T10:00:00Z",
         "posts_count": 3,
@@ -411,25 +434,38 @@ def _cat_page(topics, more=None):
     return {"topic_list": tl}
 
 
-IN_WINDOW = "2026-12-15T10:00:00Z"   # START=12-14T12:00 <= ini <= NOW=12-15T12:00
-OLD = "2026-12-10T10:00:00Z"        # sebelum START
-FUTURE = "2026-12-15T13:00:00Z"     # sesudah NOW beku
+IN_WINDOW = "2026-12-15T10:00:00Z"  # START=12-14T12:00 <= ini <= NOW=12-15T12:00
+OLD = "2026-12-10T10:00:00Z"  # sebelum START
+FUTURE = "2026-12-15T13:00:00Z"  # sesudah NOW beku
 
 
 class TestForumTopic(_FrozenBuildStats):
     def test_fancy_title_fallback_and_url(self):
-        t = {"id": 9, "fancy_title": "Fancy <b>Judul</b>", "slug": "judulku",
-             "created_at": IN_WINDOW, "last_posted_at": IN_WINDOW,
-             "posts_count": 2, "views": 5, "last_poster_username": "ani"}
+        t = {
+            "id": 9,
+            "fancy_title": "Fancy <b>Judul</b>",
+            "slug": "judulku",
+            "created_at": IN_WINDOW,
+            "last_posted_at": IN_WINDOW,
+            "posts_count": 2,
+            "views": 5,
+            "last_poster_username": "ani",
+        }
         row = bs._forum_topic(t, "kategori Indonesia")
-        self.assertEqual(row["title"], "Fancy <b>Judul</b>")  # title kosong -> fancy_title
+        self.assertEqual(
+            row["title"], "Fancy <b>Judul</b>"
+        )  # title kosong -> fancy_title
         self.assertEqual(row["url"], f"{bs.FORUM}/t/judulku/9")
         self.assertEqual(row["source"], "kategori Indonesia")
         self.assertEqual(row["last_posted_at"], IN_WINDOW)
 
     def test_title_preferred_and_last_fallbacks(self):
-        t = {"id": 3, "title": "Utama", "fancy_title": "Cadangan",
-             "bumped_at": IN_WINDOW}
+        t = {
+            "id": 3,
+            "title": "Utama",
+            "fancy_title": "Cadangan",
+            "bumped_at": IN_WINDOW,
+        }
         row = bs._forum_topic(t, "pencarian")
         self.assertEqual(row["title"], "Utama")
         self.assertEqual(row["last_posted_at"], IN_WINDOW)  # dari bumped_at
@@ -480,8 +516,7 @@ class TestFetchForum(_FrozenBuildStats):
         self.assertEqual(calls["cat"], 1)  # tanpa more_topics_url: 1 halaman
 
     def test_future_topic_skipped_without_stopping_paging(self):
-        page1 = _cat_page([_topic(1, last_posted_at=FUTURE),
-                          _topic(2)], more="lanjut")
+        page1 = _cat_page([_topic(1, last_posted_at=FUTURE), _topic(2)], more="lanjut")
         page2 = _cat_page([_topic(3)])
         fake, calls = self._fake([page1, page2], {"topics": [], "posts": []})
         with mock.patch.object(bs, "get_json", side_effect=fake):
@@ -499,8 +534,9 @@ class TestFetchForum(_FrozenBuildStats):
         self.assertEqual(calls["cat"], 1)  # berhenti: topik lama tak-pin menutup paging
 
     def test_pinned_old_continues_to_page2(self):
-        page1 = _cat_page([_topic(1),
-                          _topic(2, last_posted_at=OLD, pinned=True)], more="lanjut")
+        page1 = _cat_page(
+            [_topic(1), _topic(2, last_posted_at=OLD, pinned=True)], more="lanjut"
+        )
         page2 = _cat_page([_topic(3)])
         fake, calls = self._fake([page1, page2], {"topics": [], "posts": []})
         with mock.patch.object(bs, "get_json", side_effect=fake):
@@ -513,9 +549,9 @@ class TestFetchForum(_FrozenBuildStats):
         search = {
             "topics": [_topic(1, title="Versi Pencarian"), _topic(9)],
             "posts": [
-                {"topic_id": 1, "created_at": IN_WINDOW},   # duplikat: kategori menang
-                {"topic_id": 9, "created_at": IN_WINDOW},   # baru dari pencarian
-                {"topic_id": 9, "created_at": OLD},          # post lama: tak berpengaruh
+                {"topic_id": 1, "created_at": IN_WINDOW},  # duplikat: kategori menang
+                {"topic_id": 9, "created_at": IN_WINDOW},  # baru dari pencarian
+                {"topic_id": 9, "created_at": OLD},  # post lama: tak berpengaruh
             ],
         }
         fake, _ = self._fake([_cat_page(cat)], search)
@@ -528,16 +564,21 @@ class TestFetchForum(_FrozenBuildStats):
         self.assertEqual(by_id[9]["source"], "pencarian")
 
     def test_malformed_skipped(self):
-        cat = [_topic(1),
-               "bukan-dict",
-               {"title": "tanpa id"},
-               _topic(2, last_posted_at="bukan-waktu"),
-               _topic(3, last_posted_at=None, bumped_at=None)]  # keduanya kosong: dilewati
+        cat = [
+            _topic(1),
+            "bukan-dict",
+            {"title": "tanpa id"},
+            _topic(2, last_posted_at="bukan-waktu"),
+            _topic(3, last_posted_at=None, bumped_at=None),
+        ]  # keduanya kosong: dilewati
         search = {
             "topics": ["sampah", {"slug": "tanpa-id"}, _topic(9)],
-            "posts": ["sampah", {"topic_id": 9},  # tanpa created_at
-                      {"topic_id": 9, "created_at": "bukan-waktu"},
-                      {"topic_id": 9, "created_at": IN_WINDOW}],
+            "posts": [
+                "sampah",
+                {"topic_id": 9},  # tanpa created_at
+                {"topic_id": 9, "created_at": "bukan-waktu"},
+                {"topic_id": 9, "created_at": IN_WINDOW},
+            ],
         }
         fake, _ = self._fake([_cat_page(cat)], search)
         err = io.StringIO()
@@ -595,8 +636,16 @@ class TestFetchForum(_FrozenBuildStats):
 # ---------------------------------------------------------------------------
 
 
-def _square_province(name="Provinsi Uji", lo_lon=100.0, lo_lat=-5.0, hi_lon=101.0, hi_lat=-4.0):
-    ring = [[lo_lon, lo_lat], [hi_lon, lo_lat], [hi_lon, hi_lat], [lo_lon, hi_lat], [lo_lon, lo_lat]]
+def _square_province(
+    name="Provinsi Uji", lo_lon=100.0, lo_lat=-5.0, hi_lon=101.0, hi_lat=-4.0
+):
+    ring = [
+        [lo_lon, lo_lat],
+        [hi_lon, lo_lat],
+        [hi_lon, hi_lat],
+        [lo_lon, hi_lat],
+        [lo_lon, lo_lat],
+    ]
     return {"name": name, "bbox": [lo_lon, lo_lat, hi_lon, hi_lat], "polys": [[ring]]}
 
 
@@ -608,8 +657,9 @@ def _note_feature(nid, coords, created, closed_at=None, comments=None):
             "id": nid,
             "date_created": created,
             "closed_at": closed_at,
-            "comments": comments if comments is not None else [
-                {"action": "opened", "text": "tolong cek", "user": "pembuka"}],
+            "comments": comments
+            if comments is not None
+            else [{"action": "opened", "text": "tolong cek", "user": "pembuka"}],
         },
     }
 
@@ -621,16 +671,22 @@ class TestFetchNotes(_FrozenBuildStats):
 
     def test_opened_closed_classification_and_closer(self):
         inside = self.inside
-        created_in = "2026-12-15T09:00:00Z"   # dalam jendela beku
-        closed_in = "2026-12-15T11:00:00Z"    # dalam jendela beku
+        created_in = "2026-12-15T09:00:00Z"  # dalam jendela beku
+        closed_in = "2026-12-15T11:00:00Z"  # dalam jendela beku
         features = [
             # Dibuka & ditutup di jendela: masuk opened dan closed; closer =
             # user komentar "closed" TERAKHIR.
-            _note_feature(1, inside, created_in, closed_in, comments=[
-                {"action": "opened", "text": "halo", "user": "pembuka"},
-                {"action": "closed", "text": "", "user": "penutup-awal"},
-                {"action": "closed", "text": "", "user": "penutup-akhir"},
-            ]),
+            _note_feature(
+                1,
+                inside,
+                created_in,
+                closed_in,
+                comments=[
+                    {"action": "opened", "text": "halo", "user": "pembuka"},
+                    {"action": "closed", "text": "", "user": "penutup-awal"},
+                    {"action": "closed", "text": "", "user": "penutup-akhir"},
+                ],
+            ),
             # Dibuat sebelum jendela, ditutup di jendela: HANYA closed.
             _note_feature(2, inside, "2026-12-01T09:00:00Z", closed_in),
             # Dibuka di jendela, tidak ditutup: hanya opened.
@@ -666,7 +722,11 @@ class TestFetchNotes(_FrozenBuildStats):
         self.assertIn("closed=1", calls[0])
         self.assertIn("limit=10000", calls[0])
         import urllib.parse as _up
-        bbox = [float(v) for v in _up.parse_qs(_up.urlparse(calls[0]).query)["bbox"][0].split(",")]
+
+        bbox = [
+            float(v)
+            for v in _up.parse_qs(_up.urlparse(calls[0]).query)["bbox"][0].split(",")
+        ]
         self.assertAlmostEqual(bbox[0], 99.7)
         self.assertAlmostEqual(bbox[1], -6.2)
         self.assertAlmostEqual(bbox[2], 104.7)
@@ -677,11 +737,14 @@ class TestFetchNotes(_FrozenBuildStats):
         features = [
             "bukan-dict",
             {"properties": "bukan-dict"},
-            {"properties": {}},                                   # tanpa id
-            {"properties": {"id": 8}},                            # tanpa geometry
-            {"properties": {"id": 9}, "geometry": {"coordinates": [100.5]}},  # coords <2
-            _note_feature(10, self.inside, created_in),           # valid
-            _note_feature(11, ["x", "y"], created_in),            # coords non-numerik
+            {"properties": {}},  # tanpa id
+            {"properties": {"id": 8}},  # tanpa geometry
+            {
+                "properties": {"id": 9},
+                "geometry": {"coordinates": [100.5]},
+            },  # coords <2
+            _note_feature(10, self.inside, created_in),  # valid
+            _note_feature(11, ["x", "y"], created_in),  # coords non-numerik
         ]
         err = io.StringIO()
         with mock.patch.object(bs, "get_json", return_value={"features": features}):
@@ -696,7 +759,9 @@ class TestFetchNotes(_FrozenBuildStats):
         # hasil akhir tetap 1, tetapi peringatan truncation harus tercetak.
         feat = _note_feature(1, self.inside, "2026-12-15T09:00:00Z")
         err = io.StringIO()
-        with mock.patch.object(bs, "get_json", return_value={"features": [feat] * 10000}):
+        with mock.patch.object(
+            bs, "get_json", return_value={"features": [feat] * 10000}
+        ):
             with redirect_stderr(err):
                 out = bs.fetch_notes([self.prov])
         self.assertIn("PERINGATAN", err.getvalue())
@@ -708,8 +773,11 @@ class TestFetchNotes(_FrozenBuildStats):
         # field opened/closed tetap total penuh.
         feats = []
         for i in range(1, 21):
-            feats.append(_note_feature(i, self.inside, "2026-12-15T09:00:00Z",
-                                       "2026-12-15T11:00:00Z"))
+            feats.append(
+                _note_feature(
+                    i, self.inside, "2026-12-15T09:00:00Z", "2026-12-15T11:00:00Z"
+                )
+            )
         with mock.patch.object(bs, "get_json", return_value={"features": feats}):
             out = _quiet(bs.fetch_notes, [self.prov])
         self.assertEqual(out["opened"], 20)
@@ -720,14 +788,18 @@ class TestFetchNotes(_FrozenBuildStats):
     def test_one_tile_exception_others_continue(self):
         # Dua provinsi berjauhan -> dua tile tersentuh. Tile pertama gagal
         # dengan OSError (NET_ERRORS): ditelan, tile kedua tetap diproses.
-        far = _square_province(name="Jauh", lo_lon=130.0, lo_lat=0.0, hi_lon=131.0, hi_lat=1.0)
+        far = _square_province(
+            name="Jauh", lo_lon=130.0, lo_lat=0.0, hi_lon=131.0, hi_lat=1.0
+        )
         calls = {"n": 0}
 
         def fake(url, **kw):
             calls["n"] += 1
             if calls["n"] == 1:
                 raise OSError("tile putus")
-            return {"features": [_note_feature(77, (130.5, 0.5), "2026-12-15T09:00:00Z")]}
+            return {
+                "features": [_note_feature(77, (130.5, 0.5), "2026-12-15T09:00:00Z")]
+            }
 
         with mock.patch.object(bs, "get_json", side_effect=fake):
             out = _quiet(bs.fetch_notes, [self.prov, far])
@@ -749,15 +821,17 @@ class TestFetchNotes(_FrozenBuildStats):
         # ADM2 tersedia: titik di dalamnya -> regency berlabel Kab./Kota,
         # provinsi tetap dicatat. Titik di provinsi tetapi di luar ADM2
         # (atau regencies=None) -> regency None, provinsi jadi cadangan.
-        kab = _square_province(name="Uji Barat", lo_lon=100.0, lo_lat=-5.0,
-                               hi_lon=100.6, hi_lat=-4.4)
-        kota = _square_province(name="Kota Uji Timur", lo_lon=100.7, lo_lat=-5.0,
-                                hi_lon=101.0, hi_lat=-4.7)
+        kab = _square_province(
+            name="Uji Barat", lo_lon=100.0, lo_lat=-5.0, hi_lon=100.6, hi_lat=-4.4
+        )
+        kota = _square_province(
+            name="Kota Uji Timur", lo_lon=100.7, lo_lat=-5.0, hi_lon=101.0, hi_lat=-4.7
+        )
         created_in = "2026-12-15T09:00:00Z"
         features = [
-            _note_feature(21, (100.3, -4.8), created_in),                    # Kab. Uji Barat
-            _note_feature(22, (100.85, -4.85), created_in),                  # Kota Uji Timur
-            _note_feature(23, (100.65, -4.55), created_in),                  # di luar ADM2
+            _note_feature(21, (100.3, -4.8), created_in),  # Kab. Uji Barat
+            _note_feature(22, (100.85, -4.85), created_in),  # Kota Uji Timur
+            _note_feature(23, (100.65, -4.55), created_in),  # di luar ADM2
         ]
         with mock.patch.object(bs, "get_json", return_value={"features": features}):
             out = _quiet(bs.fetch_notes, [self.prov], [kab, kota])
@@ -775,8 +849,9 @@ class TestFetchNotes(_FrozenBuildStats):
     def test_no_touching_tile_no_calls(self):
         # Provinsi di luar kotak Indonesia: tak ada tile tersentuh -> nol
         # panggilan jaringan, hasil kosong.
-        far_away = _square_province(name="Atlantis", lo_lon=0.0, lo_lat=0.0,
-                                     hi_lon=1.0, hi_lat=1.0)
+        far_away = _square_province(
+            name="Atlantis", lo_lon=0.0, lo_lat=0.0, hi_lon=1.0, hi_lat=1.0
+        )
         calls = {"n": 0}
 
         def fake(url, **kw):
@@ -786,7 +861,9 @@ class TestFetchNotes(_FrozenBuildStats):
         with mock.patch.object(bs, "get_json", side_effect=fake):
             out = _quiet(bs.fetch_notes, [far_away])
         self.assertEqual(calls["n"], 0)
-        self.assertEqual(out, {"opened": 0, "closed": 0, "opened_list": [], "closed_list": []})
+        self.assertEqual(
+            out, {"opened": 0, "closed": 0, "opened_list": [], "closed_list": []}
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -795,9 +872,14 @@ class TestFetchNotes(_FrozenBuildStats):
 
 
 def _tm_project(pid, updated="2026-12-15T10:00:00Z"):
-    return {"projectId": pid, "name": f"Proyek {pid}",
-            "organisationName": "HOT", "percentMapped": 50,
-            "percentValidated": 25, "lastUpdated": updated}
+    return {
+        "projectId": pid,
+        "name": f"Proyek {pid}",
+        "organisationName": "HOT",
+        "percentMapped": 50,
+        "percentValidated": 25,
+        "lastUpdated": updated,
+    }
 
 
 class TestFetchTaskingManager(_FrozenBuildStats):
@@ -808,8 +890,10 @@ class TestFetchTaskingManager(_FrozenBuildStats):
             calls.append((url, kw))
             if bs.TM_API_HOSTS[0] in url:
                 raise OSError("host1 down")
-            return {"results": [_tm_project(1), _tm_project(2, updated="bukan-waktu")],
-                    "pagination": {"total": 2, "pageSize": 2}}
+            return {
+                "results": [_tm_project(1), _tm_project(2, updated="bukan-waktu")],
+                "pagination": {"total": 2, "pageSize": 2},
+            }
 
         err = io.StringIO()
         with mock.patch.object(bs, "get_json", side_effect=fake):
@@ -833,11 +917,15 @@ class TestFetchTaskingManager(_FrozenBuildStats):
         def fake(url, **kw):
             calls.append(url)
             if "page=1" in url:
-                return {"results": [_tm_project(1), _tm_project(2)],
-                        "pagination": {"total": 3, "pageSize": 2}}
+                return {
+                    "results": [_tm_project(1), _tm_project(2)],
+                    "pagination": {"total": 3, "pageSize": 2},
+                }
             if "page=2" in url:
-                return {"results": [_tm_project(3)],
-                        "pagination": {"total": 3, "pageSize": 2}}
+                return {
+                    "results": [_tm_project(3)],
+                    "pagination": {"total": 3, "pageSize": 2},
+                }
             raise AssertionError("halaman tak terduga: " + url)
 
         with mock.patch.object(bs, "get_json", side_effect=fake):
@@ -854,8 +942,10 @@ class TestFetchTaskingManager(_FrozenBuildStats):
         def fake(url, **kw):
             calls.append(url)
             if "page=1" in url:
-                return {"results": [_tm_project(1), _tm_project(2)],
-                        "pagination": {"pageSize": 2}}
+                return {
+                    "results": [_tm_project(1), _tm_project(2)],
+                    "pagination": {"pageSize": 2},
+                }
             return {"results": [_tm_project(3)], "pagination": {"pageSize": 2}}
 
         with mock.patch.object(bs, "get_json", side_effect=fake):
@@ -869,7 +959,10 @@ class TestFetchTaskingManager(_FrozenBuildStats):
         # Varian metadata: total/pageSize di key "metadata".
         def fake_meta(url, **kw):
             if "page=1" in url:
-                return {"results": [_tm_project(1)], "metadata": {"total": 1, "pageSize": 1}}
+                return {
+                    "results": [_tm_project(1)],
+                    "metadata": {"total": 1, "pageSize": 1},
+                }
             raise AssertionError("tak boleh paging: " + url)
 
         with mock.patch.object(bs, "get_json", side_effect=fake_meta):
@@ -892,16 +985,25 @@ class TestFetchTaskingManager(_FrozenBuildStats):
 
     def test_dedup_project_id(self):
         def fake(url, **kw):
-            return {"results": [_tm_project(1), _tm_project(1), _tm_project(None),
-                                "sampah", _tm_project(2)],
-                    "pagination": {"total": 2, "pageSize": 10}}
+            return {
+                "results": [
+                    _tm_project(1),
+                    _tm_project(1),
+                    _tm_project(None),
+                    "sampah",
+                    _tm_project(2),
+                ],
+                "pagination": {"total": 2, "pageSize": 10},
+            }
 
         with mock.patch.object(bs, "get_json", side_effect=fake):
             out = _quiet(bs.fetch_tasking_manager)
         self.assertIsNotNone(out)
         assert out is not None
         self.assertEqual([r["id"] for r in out["projects"]], [1, 2])
-        self.assertEqual(out["projects"][0]["url"], "https://tasks.hotosm.org/projects/1")
+        self.assertEqual(
+            out["projects"][0]["url"], "https://tasks.hotosm.org/projects/1"
+        )
 
     def test_both_hosts_fail_returns_none(self):
         def fake(url, **kw):
@@ -917,8 +1019,10 @@ class TestFetchTaskingManager(_FrozenBuildStats):
 
         def fake(url, **kw):
             calls["n"] += 1
-            return {"results": [_tm_project(calls["n"])],
-                    "pagination": {"pageSize": 1}}  # tanpa total
+            return {
+                "results": [_tm_project(calls["n"])],
+                "pagination": {"pageSize": 1},
+            }  # tanpa total
 
         err = io.StringIO()
         with mock.patch.object(bs, "get_json", side_effect=fake):
@@ -928,7 +1032,7 @@ class TestFetchTaskingManager(_FrozenBuildStats):
         self.assertIsNotNone(out)
         assert out is not None
         self.assertEqual(len(out["projects"]), 10)  # rows[:10]
-        self.assertEqual(out["active_24h"], 50)     # dihitung atas semua baris
+        self.assertEqual(out["active_24h"], 50)  # dihitung atas semua baris
         self.assertIn("batas 50 halaman", err.getvalue())
 
 
@@ -936,7 +1040,7 @@ class TestFetchTaskingManager(_FrozenBuildStats):
 # H. parse_time matrix (drift guard bs.parse_time vs co._parse_time)
 # ---------------------------------------------------------------------------
 
-UTC = timezone.utc
+UTC = UTC
 
 
 def _dt(s):
@@ -1012,8 +1116,10 @@ def _big_osc_gz(n):
     ap = parts.append
     for i in range(1, n + 1):
         cs = 1000 + (i % 1000)
-        ap(f'<node id="{i}" changeset="{cs}" timestamp="2026-12-15T10:00:00Z">'
-           f'<tag k="highway" v="residential"/></node>')
+        ap(
+            f'<node id="{i}" changeset="{cs}" timestamp="2026-12-15T10:00:00Z">'
+            f'<tag k="highway" v="residential"/></node>'
+        )
     ap("</create></osmChange>")
     return gzip.compress("".join(parts).encode("utf-8"))
 
@@ -1021,7 +1127,7 @@ def _big_osc_gz(n):
 class TestPerfSummarizeDiff(_FrozenBuildStats):
     # Baseline terukur lokal CPython 3.14 (mesin dev): N=200k, gen XML ~0.11s,
     # gzip ~0.80s, sparse ~1.36s, dense ~3.43s. Brief melaporkan sparse 1.58s /
-    # dense 2.76s pada pengukuran awal. CI 3.12 diasumsikan <=2x lebih lambat,
+    # dense 2.76s pada pengukuran awal. CI 3.14 diasumsikan <=2x lebih lambat,
     # jadi budget ~5x baseline: sparse <10s, dense <15s. Total waktu tambahan
     # suite dari kelas ini ~5-8s (fixture <1s + dua pass parse).
     N = 200_000
@@ -1069,25 +1175,40 @@ class TestPerfRegionOf(_FrozenBuildStats):
     # contention saat suite discover penuh berjalan bersamaan di mesin CI.
     def test_double_pass_smoke(self):
         def ring(cx, cy, r, nv=200):
-            return [[cx + r * math.cos(2 * math.pi * k / nv),
-                     cy + r * math.sin(2 * math.pi * k / nv)] for k in range(nv)]
+            return [
+                [
+                    cx + r * math.cos(2 * math.pi * k / nv),
+                    cy + r * math.sin(2 * math.pi * k / nv),
+                ]
+                for k in range(nv)
+            ]
 
         provinces = []
         for pi in range(2):
             pts = ring(105 + pi * 20, 0, 2.0)
-            xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
-            provinces.append({"name": f"Prov{pi}",
-                              "bbox": [min(xs), min(ys), max(xs), max(ys)],
-                              "polys": [[pts]]})
+            xs = [p[0] for p in pts]
+            ys = [p[1] for p in pts]
+            provinces.append(
+                {
+                    "name": f"Prov{pi}",
+                    "bbox": [min(xs), min(ys), max(xs), max(ys)],
+                    "polys": [[pts]],
+                }
+            )
         regencies = []
         for ri in range(514):
             cx = 95 + (ri % 46)
             cy = -10 + (ri // 46)
             pts = ring(cx, cy, 0.45)
-            xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
-            regencies.append({"name": f"Reg{ri}",
-                              "bbox": [min(xs), min(ys), max(xs), max(ys)],
-                              "polys": [[pts]]})
+            xs = [p[0] for p in pts]
+            ys = [p[1] for p in pts]
+            regencies.append(
+                {
+                    "name": f"Reg{ri}",
+                    "bbox": [min(xs), min(ys), max(xs), max(ys)],
+                    "polys": [[pts]],
+                }
+            )
         grid = [(95 + (i % 100) * 0.46, -10 + (i // 100) * 0.2) for i in range(10_000)]
 
         t0 = time.perf_counter()
@@ -1113,9 +1234,11 @@ class TestPerfLoadHoursSmoke(_FrozenBuildStats, _TempCache):
         )
         _quiet_write = None  # hindari impor tak terpakai; semua lewat _quiet
         t0 = time.perf_counter()
-        with _freeze_sleep(), \
-                mock.patch.object(bs, "current_hour_seq", return_value=1000), \
-                mock.patch.object(bs, "http_get", return_value=xml):
+        with (
+            _freeze_sleep(),
+            mock.patch.object(bs, "current_hour_seq", return_value=1000),
+            mock.patch.object(bs, "http_get", return_value=xml),
+        ):
             summaries = _quiet(bs.load_hour_summaries, {7})
         elapsed = time.perf_counter() - t0
         print(f"[perf] load_hour_summaries mocked-25: {elapsed:.2f}s")
