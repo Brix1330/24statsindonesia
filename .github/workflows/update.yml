@@ -34,7 +34,7 @@ jobs:
 
       - name: Cek sintaks
         run: |
-          python -m py_compile scripts/build_stats.py scripts/seo_render.py scripts/telegram_summary.py scripts/check_output.py
+          python -m py_compile scripts/build_stats.py scripts/seo_render.py scripts/telegram_summary.py scripts/check_output.py scripts/monthly_top3.py
           node --check site/app.js
 
       # Uji regresi lokal (stdlib saja) sebelum build diabaikan-di-CI
@@ -43,7 +43,7 @@ jobs:
 
       # Uji JS memakai node:test bawaan (tanpa dependensi)
       - name: Uji JS
-        run: node --test "tests-js/*.test.js"
+        run: node --test "tests/js/*.test.js"
 
       - name: Restore cache
         uses: actions/cache/restore@v6

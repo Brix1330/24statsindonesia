@@ -1,0 +1,152 @@
+name: Top 3 Mapper bulanan (Rilis)
+
+on:
+  schedule:
+    - cron: "23 5 1 * *"   # tanggal 1 pukul 12.23 WIB (setelah potret hari terakhir)
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "Bulan target YYYY-MM (kosong = bulan WIB sebelumnya)"
+        type: string
+        required: false
+        default: ""
+      dry_run:
+        description: "Dry-run: render saja, jangan buat rilis"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monthly-top3
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      month_id: ${{ steps.meta.outputs.month_id }}
+      month_title: ${{ steps.meta.outputs.month_title }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Cek sintaks
+        run: python -m py_compile scripts/build_stats.py scripts/monthly_top3.py
+
+      - name: Uji unit agregasi bulanan
+        run: python -B -m unittest tests.test_monthly_top3 -v
+
+      # Hanya restore: potret harian hidup di cache yang sama dengan build
+      # per jam; jangan save di sini agar entri jam tidak terusik.
+      - name: Restore cache potret
+        uses: actions/cache/restore@v6
+        with:
+          path: cache
+          key: osmstats-monthly-${{ github.run_id }}
+          restore-keys: osmstats-
+
+      - name: Tentukan bulan target
+        id: meta
+        env:
+          MONTH_INPUT: ${{ inputs.month }}
+        run: |
+          python3 - <<'PY'
+          import os, sys
+          from datetime import datetime, timedelta, timezone
+          sys.path.insert(0, "scripts")
+          from monthly_top3 import MONTH_NAMES_ID, parse_month_id, previous_month_id
+          raw = os.environ.get("MONTH_INPUT", "").strip()
+          if raw:
+              year, month = parse_month_id(raw)
+          else:
+              year, month = parse_month_id(
+                  previous_month_id(datetime.now(timezone.utc).astimezone(
+                      timezone(timedelta(hours=7)))))
+          month_id = f"{year:04d}-{month:02d}"
+          title = f"{MONTH_NAMES_ID[month - 1]} {year}"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"month_id={month_id}\n")
+              f.write(f"month_title={title}\n")
+              f.write(f"tag=top-mapper-{month_id}\n")
+          print(f"Bulan target: {month_id} ({title})")
+          PY
+
+      - name: Agregasi + isi template
+        run: |
+          python3 scripts/monthly_top3.py \
+            --month "${{ steps.meta.outputs.month_id }}" \
+            --out-dir monthly-out
+
+      - name: Render PNG (Chrome headless)
+        run: |
+          CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$CHROME" ]; then
+            echo "::error::Chrome/Chromium tidak ditemukan di runner"
+            exit 1
+          fi
+          "$CHROME" --headless=new --disable-gpu --no-sandbox --hide-scrollbars \
+            --force-device-scale-factor=1 --window-size=1080,1080 \
+            --virtual-time-budget=8000 \
+            --screenshot="monthly-out/top3-mapper-${{ steps.meta.outputs.month_id }}.png" \
+            "file://$PWD/monthly-out/top3.html"
+
+      - name: Validasi PNG 1080x1080
+        run: |
+          python3 - <<'PY'
+          import struct, sys
+          path = "monthly-out/top3-mapper-${{ steps.meta.outputs.month_id }}.png"
+          with open(path, "rb") as f:
+              head = f.read(24)
+          if head[:8] != b"\x89PNG\r\n\x1a\n":
+              sys.exit(f"Bukan PNG: {path}")
+          w, h = struct.unpack(">II", head[16:24])
+          print(f"{path}: {w}x{h}")
+          if (w, h) != (1080, 1080):
+              sys.exit(f"Dimensi salah: {w}x{h}, harap 1080x1080")
+          PY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: monthly-top3-${{ steps.meta.outputs.month_id }}
+          path: monthly-out/
+          retention-days: 30
+
+  publish:
+    needs: render
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.render.outputs.tag }}
+      MONTH_TITLE: ${{ needs.render.outputs.month_title }}
+      MONTH_ID: ${{ needs.render.outputs.month_id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: monthly-top3-${{ needs.render.outputs.month_id }}
+          path: monthly-out
+
+      - name: Buat rilis (idempoten)
+        run: |
+          PNG="monthly-out/top3-mapper-$MONTH_ID.png"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$PNG" --clobber
+            gh release edit "$TAG" --notes-file monthly-out/notes.md
+          else
+            gh release create "$TAG" \
+              --title "Top 3 Mapper $MONTH_TITLE" \
+              --notes-file monthly-out/notes.md \
+              "$PNG"
+          fi

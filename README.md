@@ -2,6 +2,8 @@
 
 Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis setiap jam oleh GitHub Actions dan ditampilkan lewat GitHub Pages.
 
+![Tampilan desktop](assets/readme/hero-desktop.png)
+
 ## Fitur
 
 ### Aktivitas
@@ -82,14 +84,32 @@ Buka `http://127.0.0.1:8000/`: atau `http://127.0.0.1:8000/?sample=1` untuk mema
 
 Ringkasan Telegram dikirim sekali sehari sekitar pukul 07.23 WIB (run terjadwal pukul 00.23 UTC); pesan diberi label ringkasan otomatis. Untuk mencoba langsung, buka tab Actions, pilih **Run workflow**, centang **Kirim ringkasan ke Telegram sekarang**. Token tidak pernah tertulis di kode.
 
+## Penghargaan Top 3 Mapper bulanan
+
+Setiap tanggal 1 pukul 12.23 WIB, workflow **Top 3 Mapper bulanan (Rilis)** menerbitkan gambar peringkat (`top3-mapper-YYYY-MM.png`, 1080×1080) sebagai aset rilis GitHub `top-mapper-YYYY-MM` berjudul *Top 3 Mapper {Bulan Tahun}*, lengkap dengan badan rilis berisi tabel peringkat dan metodologi. Workflow hanya memulihkan cache (tidak menulis), memakai runner standar (gratis di repo publik), dan izin `contents: write` hanya pada job penerbitan.
+
+Sumber datanya adalah potret per-user harian (`cache/monthly/YYYY-MM-DD.json`) yang ditulis `build_stats.py` sekali sehari pada run 00 WIB (catch-up 01 WIB) untuk hari kalender WIB sebelumnya, dengan gerbang kelengkapan: lebih dari 2 hari hilang dalam satu bulan membatalkan penerbitan. Setiap potret diatribusikan per hari kalender WIB dari timestamp elemennya — elemen 00:01 WIB masuk hari barunya, tidak ada geseran jendela maupun hitung ganda. Untuk mencoba tanpa menerbitkan, buka tab Actions, pilih workflow ini, centang **Dry-run**.
+
+Contoh tampilan poster (data contoh, bukan pemenang nyata):
+
+![Contoh poster Top 3 Mapper](assets/readme/top3-mapper-mock.png)
+
+Halaman juga responsif di ponsel:
+
+<p><img src="assets/readme/hero-mobile.png" alt="Tampilan mobile" width="300"></p>
+
 ## Struktur repo
 
 ```
 .github/workflows/update.yml   # jadwal tiap jam, build, SEO stamp, deploy Pages, Telegram
+.github/workflows/monthly-top3.yml # rilis Top 3 Mapper bulanan (tanggal 1, 12.23 WIB)
 config/organised_editing.json  # daftar tim edit terorganisir
-scripts/build_stats.py         # pengambil & pengolah semua data -> site/data.json
+scripts/build_stats.py         # pengambil & pengolah semua data -> site/data.json (+ potret harian bulanan)
+scripts/monthly_top3.py        # agregasi Top 3 Mapper -> top3.html, notes.md, top3.json
 scripts/seo_render.py          # stempel SITE_URL & verifikasi Google ke index/robots/sitemap (hanya di artefak Pages)
 scripts/telegram_summary.py    # ringkasan harian Telegram (opsional)
+assets/top3-template.html      # template poster 1080x1080 (token {{...}} diisi monthly_top3.py)
+assets/top3-map-bg.jpg         # peta latar poster (opacity rendah)
 site/index.html                # kerangka halaman
 site/app.js                    # fetch data.json (fallback sample) & render UI/peta
 site/styles.css                # gaya halaman

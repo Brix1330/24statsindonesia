@@ -46,6 +46,7 @@ HOURS_DIR = os.path.join(CACHE, "hours")
 DEFAULT_OUT = os.path.join(ROOT, "site", "data.json")
 PROVINCES_FILE = os.path.join(CACHE, "provinces.geojson")
 REGENCIES_FILE = os.path.join(CACHE, "regencies.geojson")
+MONTHLY_DIR = os.path.join(CACHE, "monthly")
 
 OSM_API = "https://api.openstreetmap.org/api/0.6"
 REPL_HOUR = "https://planet.openstreetmap.org/replication/hour"
@@ -340,8 +341,14 @@ def regency_label(name):
 # 1. Changeset di Indonesia (OSM API)
 # ---------------------------------------------------------------------------
 
-def fetch_changesets():
-    """Semua changeset yang bbox-nya menyentuh kotak Indonesia, 24 jam terakhir."""
+def fetch_changesets(fetch_start=None):
+    """Semua changeset yang bbox-nya menyentuh kotak Indonesia, 24 jam terakhir.
+
+    fetch_start (bila diberikan) memperlebar batas bawah query time= untuk
+    run snapshot bulanan; pemanggil wajib menyaring kembali ke jendela
+    dashboard sebelum agregasi (lihat guard di main()).
+    """
+    time_start = fetch_start or START
     found = {}
 
     def absorb(batch):
@@ -396,7 +403,7 @@ def fetch_changesets():
         for page in range(1, cap + 1):
             if closed:
                 url = (f"{OSM_API}/changesets.json?bbox={bbox_s}&closed=true"
-                       f"&time={iso(START)},{iso(cur)}&limit=100")
+                       f"&time={iso(time_start)},{iso(cur)}&limit=100")
             elif cur is None:
                 url = f"{OSM_API}/changesets.json?bbox={bbox_s}&open=true&limit=100"
             else:
@@ -1424,6 +1431,166 @@ HASHTAG_RE = re.compile(r"#[\w][\w\-]*", re.UNICODE)
 WIB = timezone(timedelta(hours=7))
 
 
+def _snapshot_date(now_wib):
+    """Tanggal snapshot bulanan untuk waktu WIB tertentu.
+
+    Run jam 00 WIB (dan catch-up jam 01 WIB bila file kemarin belum ada)
+    memotret hari kalender WIB sebelumnya; selain itu None (tidak memotret).
+    """
+    if now_wib.hour not in (0, 1):
+        return None
+    return (now_wib - timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+def _day_bounds_wib(date_str):
+    """Batas [awal, akhir) hari kalender WIB sebagai datetime UTC.
+
+    00:00 WIB = 17:00 UTC hari sebelumnya; batas akhir = awal + 24 jam.
+    """
+    start_wib = datetime.strptime(date_str, "%Y-%m-%d").replace(tzinfo=WIB)
+    start_utc = start_wib.astimezone(timezone.utc)
+    return start_utc, start_utc + timedelta(days=1)
+
+
+def _cs_day_counts(summary, start_utc, end_utc):
+    """(changes, added, covered) untuk elemen yang timestamp-nya di dalam hari.
+
+    Bucket per-menit adalah timestamp UTC ("YYYY-MM-DDTHH:MM"); hanya bucket
+    yang string menitnya di dalam [awal, akhir) hari (UTC) yang dihitung.
+    Bucket "" (tanpa timestamp) tidak diatribusikan ke hari mana pun.
+    """
+    changes = added = 0
+    covered = False
+    if not isinstance(summary, dict):
+        return changes, added, covered
+    buckets = summary.get("by_minute")
+    if not isinstance(buckets, dict):
+        return changes, added, covered
+    covered = True
+    lo = start_utc.strftime("%Y-%m-%dT%H:%M")
+    hi = end_utc.strftime("%Y-%m-%dT%H:%M")
+    for minute, b in buckets.items():
+        if not isinstance(b, dict) or not minute or not isinstance(minute, str):
+            continue
+        if not (lo <= minute < hi):
+            continue
+        for action in ("create", "modify", "delete"):
+            counts = _clean_counts(b.get(action) or {})
+            n = sum(counts.values())
+            changes += n
+            if action == "create":
+                added += n
+    return changes, added, covered
+
+
+def _write_monthly_snapshot(id_cs, summaries, users, now):
+    """Simpan potret per-user untuk SATU hari kalender WIB penuh.
+
+    Atribusi berdasarkan timestamp aktual, bukan jendela bergulir: elemen
+    dihitung pada hari kalender WIB dari timestamp-nya, changeset dihitung
+    pada hari created_at (UTC->WIB). Elemen 00:01 WIB masuk hari barunya;
+    tidak ada yang nyasar ke hari tetangga maupun dobel antar-potret.
+    Satu file per tanggal di cache/monthly/, dari run pertama jam 00 WIB
+    (catch-up jam 01 WIB bila file belum ada). Kegagalan tulis dicatat
+    tanpa membatalkan build (seperti cache diff lain).
+    """
+    try:
+        now_wib = now.astimezone(WIB)
+        date_str = _snapshot_date(now_wib)
+        if date_str is None:
+            return
+        os.makedirs(MONTHLY_DIR, exist_ok=True)
+        path = os.path.join(MONTHLY_DIR, f"{date_str}.json")
+        if os.path.exists(path):
+            return
+        day_start, day_end = _day_bounds_wib(date_str)
+        # Gabungkan ringkasan per changeset (satu changeset bisa tersebar
+        # di beberapa file jam); day-count dihitung dari bucket menit gabungan.
+        by_cs = {}
+        for summ in summaries:
+            if not isinstance(summ, dict):
+                continue
+            for cs_id, s in summ.items():
+                try:
+                    cid = int(cs_id)
+                except (ValueError, TypeError):
+                    continue
+                if cid in id_cs:
+                    by_cs.setdefault(cid, []).append(s)
+        day_per_user = defaultdict(lambda: {"changes": 0, "changesets": 0, "added": 0,
+                                            "name": None, "uid": None})
+        for cid, cs in id_cs.items():
+            try:
+                created_dt = parse_time(cs.get("created_at") or "")
+            except (ValueError, TypeError):
+                continue
+            if not (day_start <= created_dt < day_end):
+                continue
+            name = cs.get("user", "?")
+            uid = cs.get("uid")
+            if uid is None:
+                continue
+            merged = {"by_minute": {}}
+            for s in by_cs.get(cid, []):
+                if isinstance(s, dict) and isinstance(s.get("by_minute"), dict):
+                    for mk, bk in s["by_minute"].items():
+                        cur = merged["by_minute"].setdefault(
+                            mk, {"create": {}, "modify": {}, "delete": {}, "tags": {}})
+                        if isinstance(bk, dict):
+                            for action in ("create", "modify", "delete", "tags"):
+                                part = bk.get(action) or {}
+                                if isinstance(part, dict):
+                                    for k, v in part.items():
+                                        if type(v) is int and v >= 0:
+                                            cur[action][k] = cur[action].get(k, 0) + v
+            changes, added, covered = _cs_day_counts(merged, day_start, day_end)
+            if not covered:
+                # Tanpa rincian diff: Perubahan ikut changes_count changeset,
+                # Data Baru 0 (sama seperti aturan dashboard).
+                changes = cs.get("changes_count") or 0
+                if type(changes) is not int or changes < 0:
+                    changes = 0
+                added = 0
+            u = day_per_user[uid]
+            u["changes"] += changes
+            u["changesets"] += 1
+            u["added"] += added
+            u["uid"] = uid
+            rec = users.get(uid) if isinstance(users, dict) else None
+            u["name"] = rec["name"] if isinstance(rec, dict) and rec.get("name") else name
+        out_users = {}
+        for uid_key, v in day_per_user.items():
+            if not (type(v["changes"]) is int and v["changes"] >= 0
+                    and type(v["changesets"]) is int and v["changesets"] >= 0
+                    and type(v["added"]) is int and v["added"] >= 0):
+                continue
+            out_users[str(uid_key)] = {
+                "name": v.get("name") or str(uid_key),
+                "uid": v.get("uid"),
+                "changes": v["changes"],
+                "changesets": v["changesets"],
+                "added": v["added"],
+            }
+        atomic_write_json(path, {
+            "date": date_str,
+            "generated_at": iso(now),
+            "window": {"start": iso(day_start), "end": iso(day_end)},
+            "users": out_users,
+        }, ensure_ascii=False)
+        print(f"  Snapshot bulanan {date_str}: {len(out_users)} pengguna")
+        # Buang potret lama (retensi sejalan history.json: 366 hari)
+        cutoff = now_wib.date() - timedelta(days=400)
+        for fname in os.listdir(MONTHLY_DIR):
+            try:
+                fname_date = parse_time(fname[:-5] + "T00:00:00Z").astimezone(WIB).date()
+                if fname.endswith(".json") and fname_date < cutoff:
+                    os.remove(os.path.join(MONTHLY_DIR, fname))
+            except (ValueError, TypeError):
+                continue
+    except Exception as e:  # noqa: BLE001 - potret gagal tidak membatalkan build
+        print(f"  ! Snapshot bulanan gagal disimpan: {e}", file=sys.stderr)
+
+
 def _opsional(nama, fn):
     """Sumber eksternal opsional: kegagalan satu bagian tidak membatalkan build."""
     try:
@@ -1456,9 +1623,17 @@ def main():
     # kosong, tetapi statistik lain tetap jalan.
     regencies = _opsional("Batas kabupaten/kota", load_regencies)
 
+    # Pada run potret bulanan (00/01 WIB), lebarkan fetch ke awal hari kalender
+    # WIB target agar changeset yang dibuat setelah tengah malam ikut; loop
+    # agregasi dashboard tetap menyaringnya keluar (guard per-changeset).
+    _snap_date = _snapshot_date(NOW.astimezone(WIB))
+    fetch_start = _day_bounds_wib(_snap_date)[0] if _snap_date else None
+    if fetch_start is not None and fetch_start >= START:
+        fetch_start = None
+
     print("1. Changeset ...")
     # Provinsi dan changeset adalah inti: kegagalan keduanya membatalkan build.
-    raw_cs = fetch_changesets()
+    raw_cs = fetch_changesets(fetch_start)
     candidate_ids = {cs["id"] for cs in raw_cs}
     changesets = assign_provinces(raw_cs, provinces, regencies)
     id_cs = {cs["id"]: cs for cs in changesets}
@@ -1529,8 +1704,8 @@ def main():
         if created_dt >= cutoff:
             new_uids.add(uid)
 
-    per_user = defaultdict(lambda: {"changes": 0, "changesets": 0, "provinces": Counter(),
-                                    "name": None, "uid": None})
+    per_user = defaultdict(lambda: {"changes": 0, "changesets": 0, "added": 0,
+                                    "provinces": Counter(), "name": None, "uid": None})
     per_prov = defaultdict(lambda: {"changes": 0, "changesets": 0, "users": set()})
     per_reg = defaultdict(lambda: {"changes": 0, "changesets": 0, "users": set(), "provinces": Counter()})
     discussions, hashtags, editors = [], Counter(), Counter()
@@ -1540,6 +1715,14 @@ def main():
     team_stats = defaultdict(lambda: {"changes": 0, "changesets": 0, "users": set()})
 
     for cs in changesets:
+        # Guard fetch lebar (run potret): changeset yang dibuat sebelum
+        # jendela dashboard hanya untuk snapshot kalender, bukan dashboard.
+        if fetch_start is not None:
+            try:
+                if parse_time(cs.get("created_at") or "") < START:
+                    continue
+            except (ValueError, TypeError):
+                pass
         name = cs.get("user", "?")
         uid = cs.get("uid")
         # Perubahan dari diff bila changeset tercakup ringkasan jam; bila tidak
@@ -1559,6 +1742,10 @@ def main():
         u = per_user[user_key]
         u["changes"] += n
         u["changesets"] += 1
+        # Data Baru hanya dari diff (fallback changes_count tak punya rincian
+        # create/modify/delete); changeset tak ter-cover menyumbang 0 di sini.
+        if covered:
+            u["added"] += acts["create"]
         u["uid"] = uid
         user_record = users.get(uid) if uid is not None else None
         if isinstance(user_record, dict) and user_record.get("name"):
@@ -1732,6 +1919,7 @@ def main():
         print("  ! check_output.validasi tidak tersedia; melewati gerbang in-memory", file=sys.stderr)
 
     update_history(history_summary, persist=True)
+    _write_monthly_snapshot(id_cs, summaries, users, NOW)
     atomic_write_json(out_path, out, ensure_ascii=False, indent=1)
     print(f"Selesai -> {out_path}")
 

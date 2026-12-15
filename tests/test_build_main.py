@@ -470,7 +470,7 @@ class TestUpdateHistory(_FrozenBuildStats, _TempCache):
 # C. Integrasi main()
 # ---------------------------------------------------------------------------
 
-def _fixture_changesets():
+def _fixture_changesets(fetch_start=None):
     return [
         _cs(101, 102.5, 103.5, -0.5, 0.5, uid=11, user="alice",
             changes_count=999,  # diabaikan: tercakup diff, per-user dari diff
@@ -679,7 +679,7 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
         self.assertEqual(co.validasi(out), [])
 
     def test_fetch_changesets_failure_writes_no_output(self):
-        def cs_mati():
+        def cs_mati(fetch_start=None):
             raise RuntimeError("changesets mati")
 
         with self.assertRaises(RuntimeError):

@@ -25,7 +25,7 @@ const {
   partsWIB,
   fmtDateTime,
   timeAgo,
-} = require("../site/app.js");
+} = require("../../site/app.js");
 
 // --- P0: esc / safeUrl -------------------------------------------------------
 
@@ -367,7 +367,7 @@ test("kontrak: kunci normalizeData(sample) ⊆ KUNCI_WAJIB ∪ {sample} dan semu
     "map_points", "review", "notes", "tasking_manager", "organised_editing",
     "organised_configured", "forum",
   ];
-  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "site", "sample.data.json"), "utf8"));
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "site", "sample.data.json"), "utf8"));
   const d = normalizeData(raw);
   // Tak ada kunci liar di luar kontrak Python (selain "sample" opsional),
   // dan setiap kunci wajib yang dibaca render benar-benar ada di hasil.
@@ -378,7 +378,7 @@ test("kontrak: kunci normalizeData(sample) ⊆ KUNCI_WAJIB ∪ {sample} dan semu
 });
 
 test("kontrak: sample.data.json ternormalisasi mempertahankan field KPI kritis", () => {
-  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "site", "sample.data.json"), "utf8"));
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "site", "sample.data.json"), "utf8"));
   const d = normalizeData(raw);
   // Nilai contoh saat ini (site/sample.data.json): bila fixture berubah dan
   // uji ini gagal, perbarui angka pin di bawah mengikuti fixture.
@@ -422,7 +422,7 @@ test("kontrak: sample.data.json ternormalisasi mempertahankan field KPI kritis",
 // tanpa menyentuh berkas repo; default membaca site/app.js asli.
 
 const APP_JS_PATH =
-  process.env.APP_JS_PATH || path.join(__dirname, "..", "site", "app.js");
+  process.env.APP_JS_PATH || path.join(__dirname, "..", "..", "site", "app.js");
 const appSrc = fs.readFileSync(APP_JS_PATH, "utf8");
 const appLines = appSrc.split("\n");
 

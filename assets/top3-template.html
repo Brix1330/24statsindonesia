@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Top 3 Mapper {{MONTH_YEAR}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1080px; overflow: hidden; }
+  body {
+    font-family: "Open Sans", sans-serif;
+    background: #f7f5f1;
+    color: #161b22;
+    position: relative;
+  }
+  /* Peta latar pada opacity rendah (token diisi skrip renderer) */
+  .map-bg {
+    position: absolute; inset: 0;
+    background: url("{{BG_URI}}") center / cover no-repeat;
+    opacity: 0.16;
+  }
+  .stage {
+    position: relative; z-index: 1;
+    width: 1080px; height: 1080px;
+    padding: 36px 40px 0;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  header { text-align: center; }
+  .kicker {
+    font-family: "Poppins", sans-serif; font-weight: 600;
+    font-size: 52px; letter-spacing: 0.5px; color: #161b22;
+  }
+  .period {
+    font-family: "Poppins", sans-serif; font-weight: 700;
+    font-size: 78px; line-height: 1.15; color: #418639;
+    margin-top: 4px;
+  }
+  .pyramid {
+    margin-top: 16px;
+    display: flex; flex-direction: column; align-items: center; gap: 28px;
+  }
+  .row-pair { display: flex; gap: 24px; }
+  .card {
+    background: #ffffff;
+    border: 2px solid #e3ded6;
+    border-radius: 20px;
+    box-shadow: 6px 12px 0 rgba(201, 194, 180, 0.55);
+    text-align: center;
+  }
+  .card.winner { width: 620px; padding: 26px 50px 28px; }
+  .card.runner { width: 500px; padding: 22px 44px 24px; }
+  .badge {
+    width: 72px; height: 72px; margin: 0 auto;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Poppins", sans-serif; font-weight: 700; font-size: 40px;
+    color: #ffffff;
+  }
+  .card.runner .badge { width: 64px; height: 64px; font-size: 36px; }
+  .badge.b1 { background: #c98a1b; }
+  .badge.b2 { background: #8a94a6; }
+  .badge.b3 { background: #a86032; }
+  .username {
+    font-family: "Poppins", sans-serif; font-weight: 600;
+    font-size: 46px; line-height: 1.2; color: #161b22;
+    margin-top: 26px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .card.runner .username { font-size: 40px; margin-top: 18px; }
+  .stats { margin-top: 22px; }
+  .card.runner .stats { margin-top: 20px; }
+  .stat {
+    display: flex; justify-content: center; align-items: baseline; gap: 10px;
+    padding: 7px 0;
+    font-size: 27px;
+  }
+  .card.runner .stat { font-size: 24px; padding: 6px 0; }
+  .stat .value { font-weight: 600; color: #161b22; }
+  .stat .label { font-weight: 400; color: #5a6775; }
+  footer {
+    position: absolute; left: 0; right: 0; bottom: 18px;
+    text-align: center;
+  }
+  footer .site { font-size: 22px; color: #5a6775; }
+  footer .note { font-size: 20px; color: #5a6775; margin-top: 6px; }
+</style>
+</head>
+<body>
+  <div class="map-bg"></div>
+  <div class="stage">
+    <header>
+      <div class="kicker">TOP 3 MAPPER SELAMA</div>
+      <div class="period">{{MONTH_YEAR}}</div>
+    </header>
+    <main class="pyramid">
+      <section class="card winner">
+        <div class="badge b1">1</div>
+        <div class="username">{{WINNER_NAME}}</div>
+        <div class="stats">
+          <div class="stat"><span class="value">{{WINNER_CHANGESETS}}</span><span class="label">Unggahan</span></div>
+          <div class="stat"><span class="value">{{WINNER_CHANGES}}</span><span class="label">Perubahan</span></div>
+          <div class="stat"><span class="value">{{WINNER_ADDED}}</span><span class="label">Data Baru</span></div>
+        </div>
+      </section>
+      <div class="row-pair">
+        <section class="card runner">
+          <div class="badge b2">2</div>
+          <div class="username">{{SECOND_NAME}}</div>
+          <div class="stats">
+            <div class="stat"><span class="value">{{SECOND_CHANGESETS}}</span><span class="label">Unggahan</span></div>
+            <div class="stat"><span class="value">{{SECOND_CHANGES}}</span><span class="label">Perubahan</span></div>
+            <div class="stat"><span class="value">{{SECOND_ADDED}}</span><span class="label">Data Baru</span></div>
+          </div>
+        </section>
+        <section class="card runner">
+          <div class="badge b3">3</div>
+          <div class="username">{{THIRD_NAME}}</div>
+          <div class="stats">
+            <div class="stat"><span class="value">{{THIRD_CHANGESETS}}</span><span class="label">Unggahan</span></div>
+            <div class="stat"><span class="value">{{THIRD_CHANGES}}</span><span class="label">Perubahan</span></div>
+            <div class="stat"><span class="value">{{THIRD_ADDED}}</span><span class="label">Data Baru</span></div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <div class="site">24 jam OSM Indonesia — {{FOOTER_SITE}}</div>
+      <div class="note">{{FOOTER_NOTE}}</div>
+    </footer>
+  </div>
+</body>
+</html>
