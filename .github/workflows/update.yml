@@ -32,6 +32,19 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Cek sintaks
+        run: |
+          python -m py_compile scripts/build_stats.py scripts/seo_render.py scripts/telegram_summary.py scripts/check_output.py
+          node --check site/app.js
+
+      # Uji regresi lokal (stdlib saja) sebelum build diabaikan-di-CI
+      - name: Uji regresi
+        run: python -B -m unittest discover -s tests -v
+
+      # Uji JS memakai node:test bawaan (tanpa dependensi)
+      - name: Uji JS
+        run: node --test tests-js/
+
       - name: Restore cache
         uses: actions/cache/restore@v6
         with:
@@ -44,6 +57,9 @@ jobs:
           OSM_USER_AGENT: "24hoursosmstatsindonesia/1.0 (+https://github.com/${{ github.repository }})"
         run: python scripts/build_stats.py
 
+      - name: Validasi data.json
+        run: python scripts/check_output.py site/data.json
+
       # SITE_URL kosong = otomatis https://<owner>.github.io/<repo>/
       # GOOGLE_SITE_VERIFICATION kosong = tag verifikasi tidak diterbitkan
       - name: Stamp SEO URLs
@@ -53,7 +69,7 @@ jobs:
         run: python scripts/seo_render.py
 
       - name: Save cache
-        if: always()
+        if: success()
         uses: actions/cache/save@v6
         with:
           path: cache
