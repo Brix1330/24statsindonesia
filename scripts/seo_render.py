@@ -169,6 +169,11 @@ def main():
         html,
     )
     html = re.sub(
+        r'(<meta[^>]*property="og:image:secure_url"[^>]*content=")[^"]*(")',
+        lambda m: m.group(1) + base_attr + "og.png" + m.group(2),
+        html,
+    )
+    html = re.sub(
         r'(<meta[^>]*name="twitter:image"[^>]*content=")[^"]*(")',
         lambda m: m.group(1) + base_attr + "og.png" + m.group(2),
         html,

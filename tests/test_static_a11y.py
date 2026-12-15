@@ -53,6 +53,9 @@ class _Collector(HTMLParser):
             self._open_button = {"attrs": a, "text": []}
         elif tag == "i" and "data-lucide" in a:
             self.lucide_icons.append(a)
+        elif tag == "svg" and "icon" in (a.get("class") or "").split():
+            # Ikon inline (pengganti runtime Lucide): dekoratif, wajib aria-hidden
+            self.lucide_icons.append(a)
         elif tag == "img":
             self.images.append(a)
         if tag == "a":
@@ -151,15 +154,15 @@ class TestStaticHtmlContract(unittest.TestCase):
     def test_viewport_present_and_unrestricted(self):
         viewport = [m for m in self.doc.metas if m.get("name") == "viewport"]
         self.assertTrue(viewport, "meta viewport wajib ada")
-        content = viewport[0].get("content", "").lower()
+        content = (viewport[0].get("content") or "").lower()
         self.assertNotIn("maximum-scale", content)
         self.assertNotIn("user-scalable=no", content)
         self.assertNotIn("user-scalable=0", content)
 
     def test_skip_link_resolves_to_focusable_main(self):
-        skip = [a for a in self.doc.anchors if "skip-link" in a.get("class", "")]
+        skip = [a for a in self.doc.anchors if "skip-link" in (a.get("class") or "")]
         self.assertTrue(skip, "tautan lewati (skip-link) wajib ada")
-        href = skip[0].get("href", "")
+        href = skip[0].get("href") or ""
         self.assertTrue(href.startswith("#") and len(href) > 1, href)
         target = href[1:]
         self.assertIn(target, self.doc.ids)
@@ -169,7 +172,7 @@ class TestStaticHtmlContract(unittest.TestCase):
         for el_id, attrs in self.doc.ids.items():
             for attr in ("aria-labelledby", "aria-controls"):
                 if attr in attrs:
-                    for ref in attrs[attr].split():
+                    for ref in (attrs[attr] or "").split():
                         self.assertIn(
                             ref,
                             self.doc.ids,
@@ -186,7 +189,7 @@ class TestStaticHtmlContract(unittest.TestCase):
     def test_every_button_named(self):
         self.assertTrue(self.doc.buttons, "halaman wajib punya tombol")
         for b in self.doc.buttons:
-            named = bool(b["text"]) or bool(b["attrs"].get("aria-label", "").strip())
+            named = bool(b["text"]) or bool((b["attrs"].get("aria-label") or "").strip())
             self.assertTrue(named, f"tombol tanpa nama teks/aria-label: {b['attrs']}")
 
     def test_lucide_icons_hidden_from_at(self):
@@ -206,7 +209,7 @@ class TestStaticHtmlContract(unittest.TestCase):
         self.assertIn("map", self.doc.ids)
         map_attrs = self.doc.ids["map"]
         self.assertEqual(map_attrs.get("role"), "group")
-        self.assertTrue(map_attrs.get("aria-label", "").strip())
+        self.assertTrue((map_attrs.get("aria-label") or "").strip())
         self.assertIn("map-list", self.doc.ids)
 
 

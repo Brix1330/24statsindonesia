@@ -5,8 +5,6 @@ if (typeof document !== "undefined") {
     }
   });
 
-  if (window.lucide) lucide.createIcons();
-
   document.getElementById("to-top")?.addEventListener("click", () => {
     const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
@@ -144,7 +142,6 @@ function renderWithLoadMore(
     el.appendChild(wrap);
   }
 
-  if (window.lucide) lucide.createIcons();
 }
 
 // Ukuran kartu dari rect: chrome di atas baris pertama (border, padding,
@@ -380,8 +377,18 @@ const osmchaHashtag = (tag) =>
   `https://osmcha.org/?filters=${encodeURIComponent(JSON.stringify({ comment: [{ label: tag, value: tag }] }))}`;
 const $ = (id) => document.getElementById(id);
 const empty = (t) => `<p class="empty">${t}</p>`;
+// Inline SVG 6 ikon Lucide terpakai (path lucide-static 0.469.0): hindari runtime CDN + scan DOM di setiap render.
+const ICON_PATHS = {
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  "arrow-up": '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+  "chevron-up": '<path d="m18 15-6-6-6 6"/>',
+  "message-circle": '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  "external-link":
+    '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+};
 const icon = (name) =>
-  `<i data-lucide="${name}" class="icon" stroke-width="1.5" aria-hidden="true"></i>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 const listDot = `<span class="list-dot" aria-hidden="true"></span>`;
 const tag = (text, variant = "") => {
   if (text == null || String(text) === "") return "";
@@ -668,9 +675,10 @@ if (typeof document !== "undefined") {
       });
   };
 
-  fetchJSON(primary + "?" + Date.now()).catch((e) => {
+  // Tanpa cache-busting ?Date.now(): GitHub Pages menyajikan URL tetap yang ditimpa tiap deploy hourly; busting tiap muat mematikan cache HTTP untuk data 55KB ini (stale ≤ max-age cache, ~10 menit).
+  fetchJSON(primary).catch((e) => {
     console.warn("Gagal memuat data utama, mencoba data cadangan", e);
-    return fetchJSON(backup + "?" + Date.now());
+    return fetchJSON(backup);
   })
   .then((raw) => {
     const d = normalizeData(raw);
@@ -719,6 +727,9 @@ if (typeof document !== "undefined") {
         })
         .join("");
     }
+    // Peta diinisialisasi malas (lihat IntersectionObserver di bawah blok ini):
+    // 454 marker + tile OSM tidak boleh bersaing dengan LCP konten di bawahnya.
+    function initMap() {
     try {
       if (window.L && d.map_points.length) {
         const initialView = { center: [-2.5, 118], zoom: 5 };
@@ -808,6 +819,8 @@ if (typeof document !== "undefined") {
 
         const css = getComputedStyle(document.documentElement);
         const col = css.getPropertyValue("--color-primary").trim();
+        // Satu layer group untuk 454 marker: satu addLayer, bukan 454 addTo terpisah.
+        const markers = L.layerGroup();
         d.map_points.forEach(([lat, lon, n, id, user]) => {
           const radius = Math.min(4 + Math.sqrt(n) / 3, 22);
           const idStr = String(id ?? "");
@@ -821,26 +834,32 @@ if (typeof document !== "undefined") {
             weight: 1.5,
             fillColor: col,
             fillOpacity: 0.25,
-          })
-            .bindPopup(popupHTML)
-            .addTo(map);
+          }).bindPopup(popupHTML);
+          marker._cs = { idStr, user: String(user ?? ""), n };
+          markers.addLayer(marker);
+        });
+        markers.addTo(map);
+        // getElement() butuh marker sudah dirender peta; wiring a11y setelah group masuk peta.
+        markers.eachLayer((marker) => {
           const markerEl =
             typeof marker.getElement === "function" ? marker.getElement() : null;
-          if (markerEl) {
-            // Marker tidak masuk urutan Tab (ratusan titik); jalur keyboard lewat daftar di bawah peta
-            markerEl.setAttribute("tabindex", "-1");
-            markerEl.setAttribute("role", "button");
+          if (!markerEl) return;
+          // Marker tidak masuk urutan Tab (ratusan titik); jalur keyboard lewat daftar di bawah peta
+          markerEl.setAttribute("tabindex", "-1");
+          markerEl.setAttribute("role", "button");
+          const cs = marker._cs;
+          if (cs) {
             markerEl.setAttribute(
               "aria-label",
-            `Changeset ${idStr}, ${String(user ?? "")}, ${fmt(n)} perubahan`,
+              `Changeset ${cs.idStr}, ${cs.user}, ${fmt(cs.n)} perubahan`,
             );
-            markerEl.addEventListener("keydown", (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                marker.openPopup();
-              }
-            });
           }
+          markerEl.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              marker.openPopup();
+            }
+          });
         });
       } else {
         $("map").innerHTML = empty(
@@ -849,6 +868,27 @@ if (typeof document !== "undefined") {
       }
     } catch (e) {
       fail("map", "Peta tidak bisa dimuat", "", e);
+    }
+    }
+    // Untouched bila Leaflet CDN gagal: daftar fallback #map-list sudah terisi di atas.
+    if (window.L && d.map_points.length) {
+      const mapEl = document.getElementById("map");
+      if (typeof IntersectionObserver !== "undefined" && mapEl) {
+        const io = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((en) => en.isIntersecting)) {
+              io.disconnect();
+              initMap();
+            }
+          },
+          { rootMargin: "400px 0px" },
+        );
+        io.observe(mapEl);
+      } else {
+        initMap();
+      }
+    } else {
+      initMap();
     }
 
     // --- aktivitas ----------------------------------------------------------
@@ -1326,7 +1366,7 @@ if (typeof document !== "undefined") {
             timedNotes,
             (n) => {
               const noteText = esc(n.text) || "(tanpa teks)";
-              const badge = n.closed ? tag("Selesai", "success") : "";
+              const badge = n.closed ? tag("selesai", "success") : "";
               const ago = (v) => {
                 const t = timeAgo(v);
               return t ? ` ${t}` : "";
@@ -1395,7 +1435,6 @@ if (typeof document !== "undefined") {
       fail("osmose", "Osmose tidak bisa dihubungi saat pembaruan terakhir", "", e);
     }
 
-    if (window.lucide) lucide.createIcons();
     queueLoadMoreFit();
   })
   .catch((e) => {
