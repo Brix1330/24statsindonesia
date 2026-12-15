@@ -19,8 +19,10 @@ Hanya memakai pustaka standar Python, tidak perlu pip install.
 
 import argparse
 import gzip
+import http.client
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -32,6 +34,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 # ---------------------------------------------------------------------------
 # Pengaturan
@@ -85,7 +88,8 @@ START = NOW - timedelta(hours=24)
 # HTTP
 # ---------------------------------------------------------------------------
 
-NET_ERRORS = (urllib.error.URLError, OSError, json.JSONDecodeError, UnicodeDecodeError)
+NET_ERRORS = (urllib.error.URLError, OSError, http.client.HTTPException,
+              json.JSONDecodeError, UnicodeDecodeError)
 
 
 def http_get(url, timeout=120, retries=3):
@@ -111,10 +115,16 @@ def http_get(url, timeout=120, retries=3):
                         if pct >= next_pct:
                             print(f"    unduh {next_pct}% ({downloaded / 1_048_576:.1f} MB)", file=sys.stderr, flush=True)
                             next_pct += 10
-                    return buf.getvalue()
+                    data = buf.getvalue()
+                    if total is not None and len(data) != total:
+                        raise http.client.IncompleteRead(data, total - len(data))
+                    return data
                 else:
-                    return r.read()
-        except (urllib.error.URLError, OSError) as e:
+                    data = r.read()
+                    if total is not None and len(data) != total:
+                        raise http.client.IncompleteRead(data, total - len(data))
+                    return data
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
             last = e
             print(f"  ! {url} percobaan {attempt}: {e}", file=sys.stderr)
             time.sleep(5 * attempt)
@@ -124,7 +134,20 @@ def http_get(url, timeout=120, retries=3):
 
 
 def get_json(url, **kw):
-    return json.loads(http_get(url, **kw))
+    last = None
+    for attempt in range(1, 4):
+        try:
+            data = http_get(url, **kw)
+            return json.loads(data)
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            last = e
+            if attempt >= 3:
+                raise
+            print(f"  ! {url} decode JSON gagal percobaan {attempt}: {e}", file=sys.stderr)
+            time.sleep(2 * attempt)
+    if last is None:
+        raise RuntimeError(f"get_json gagal untuk {url}")
+    raise last
 
 
 def iso(dt):
@@ -132,8 +155,55 @@ def iso(dt):
 
 
 def parse_time(s):
-    # menerima "2026-12-11T09:00:00Z", "...00.123Z" dan "2026-12-11 09:00:00 UTC"
-    return datetime.strptime(s[:19].replace(" ", "T"), "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+    # menerima "2026-12-11T09:00:00Z", "...00.123Z", offset "+07:00",
+    # "2026-12-11 09:00:00 UTC", dan waktu tanpa zona (dianggap UTC).
+    if not isinstance(s, str):
+        raise ValueError(f"timestamp bukan string: {s!r}")
+    text = s.strip()
+    if text.endswith(" UTC"):
+        text = text[:-4].strip()
+    if "T" not in text and " " in text:
+        text = text.replace(" ", "T", 1)
+    if text.endswith(("Z", "z")):
+        text = text[:-1] + "+00:00"
+    # fromisoformat menerima offset "+hh:mm" tetapi tidak selalu "+hhmm"/"+hh";
+    # dua bentuk terakhir dinormalisasi agar perilaku konsisten antar versi.
+    m = re.search(r"([+-])(\d{2})(\d{2})$", text)
+    if m and ":" not in text[m.start():]:
+        text = text[:m.start()] + f"{m.group(1)}{m.group(2)}:{m.group(3)}"
+    else:
+        m2 = re.search(r"([+-])(\d{2})$", text)
+        if m2 and "T" in text:
+            text = text[:m2.start()] + f"{m2.group(1)}{m2.group(2)}:00"
+    if "T" not in text:
+        raise ValueError(f"timestamp tidak valid: {s!r}")
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        raise ValueError(f"timestamp tidak valid: {s!r}") from None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def atomic_write_bytes(path, data):
+    """Tulis filecache secara atomik: gagal di tengah tidak merusak file lama."""
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def atomic_write_json(path, obj, **kw):
+    kw["allow_nan"] = False
+    atomic_write_bytes(path, json.dumps(obj, **kw).encode("utf-8"))
 
 
 # ---------------------------------------------------------------------------
@@ -141,30 +211,91 @@ def parse_time(s):
 # ---------------------------------------------------------------------------
 
 def load_boundaries(path, api_url, label):
-    if not os.path.exists(path):
+    def extract_regions(gdata):
+        regions = []
+        for feat in gdata["features"]:
+            try:
+                if not isinstance(feat, dict):
+                    continue
+                raw_props = feat.get("properties")
+                if not isinstance(raw_props, dict):
+                    continue
+                name = raw_props.get("shapeName") or raw_props.get("name") or "?"
+                geom = feat.get("geometry")
+                if not isinstance(geom, dict):
+                    continue
+                coords = geom.get("coordinates")
+                polys: Any
+                if geom.get("type") == "MultiPolygon":
+                    polys = coords
+                elif geom.get("type") == "Polygon":
+                    polys = [coords]
+                else:
+                    # Tipe geometri tak terduga dilewati; provinsi tetap jalan dari fitur valid lain
+                    continue
+                if not isinstance(polys, list) or not polys:
+                    raise ValueError("struktur poligon tidak valid atau kosong")
+                for poly in polys:
+                    if not isinstance(poly, list) or not poly:
+                        raise ValueError("struktur poligon tidak valid atau kosong")
+                    for ring in poly:
+                        if not isinstance(ring, list) or not ring:
+                            raise ValueError("struktur ring tidak valid atau kosong")
+                        for point in ring:
+                            if not isinstance(point, (list, tuple)) or len(point) < 2:
+                                raise ValueError("titik koordinat tidak valid")
+                            lon, lat = point[0], point[1]
+                            if type(lon) is bool or type(lat) is bool \
+                                    or not isinstance(lon, (int, float)) \
+                                    or not isinstance(lat, (int, float)):
+                                raise ValueError("koordinat bukan angka")
+                            if not math.isfinite(lon) or not math.isfinite(lat):
+                                raise ValueError("koordinat tidak berhingga")
+                            if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                                raise ValueError("koordinat di luar rentang lon/lat")
+                xs = [p[0] for poly in polys for p in poly[0]]
+                ys = [p[1] for poly in polys for p in poly[0]]
+                if not xs:
+                    continue
+            except (KeyError, IndexError, TypeError, ValueError, AttributeError) as e:
+                print(f"  ! Fitur batas {label} dilewati: {e}", file=sys.stderr)
+                continue
+            regions.append({
+                "name": name,
+                "polys": polys,
+                "bbox": (min(xs), min(ys), max(xs), max(ys)),
+            })
+        return regions
+
+    regions = None
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                gj = json.load(f)
+            if not isinstance(gj, dict) or not isinstance(gj.get("features"), list) or not gj.get("features"):
+                raise ValueError("struktur features tidak valid atau kosong")
+            regions = extract_regions(gj)
+            if not regions:
+                raise ValueError("tidak ada region valid dalam cache")
+        except Exception as e:  # noqa: BLE001 - cache korup dipulihkan dengan unduh ulang
+            print(f"  ! Cache batas {label} korup ({e}); mengunduh ulang ...", file=sys.stderr)
+            regions = None
+    if regions is None:
         print(f"Mengunduh batas {label} dari geoBoundaries ...")
         meta = get_json(api_url)
-        url = meta.get("simplifiedGeometryGeoJSON") or meta["gjDownloadURL"]
+        url = meta.get("simplifiedGeometryGeoJSON") or meta.get("gjDownloadURL")
+        if not url:
+            raise RuntimeError(f"URL unduhan batas {label} tidak ditemukan di metadata geoBoundaries")
         data = http_get(url, timeout=300)
-        os.makedirs(CACHE, exist_ok=True)
-        with open(path, "wb") as f:
-            f.write(data)
-    with open(path, encoding="utf-8") as f:
-        gj = json.load(f)
+        # Validasi dulu sebelum masuk cache: respons tak valid tidak meracuni cache
+        gj = json.loads(data.decode("utf-8"))
+        if not isinstance(gj, dict) or not isinstance(gj.get("features"), list) or not gj.get("features"):
+            raise RuntimeError(f"Unduhan batas {label} tidak berisi daftar features yang valid/tidak kosong")
+        regions = extract_regions(gj)
+        if not regions:
+            raise RuntimeError(f"Unduhan batas {label} tidak berisi region valid")
+        atomic_write_bytes(path, data)
 
-    regions = []
-    for feat in gj["features"]:
-        props = feat.get("properties", {})
-        name = props.get("shapeName") or props.get("name") or "?"
-        geom = feat["geometry"]
-        polys = geom["coordinates"] if geom["type"] == "MultiPolygon" else [geom["coordinates"]]
-        xs = [p[0] for poly in polys for p in poly[0]]
-        ys = [p[1] for poly in polys for p in poly[0]]
-        regions.append({
-            "name": name,
-            "polys": polys,
-            "bbox": (min(xs), min(ys), max(xs), max(ys)),
-        })
     print(f"  {len(regions)} {label} dimuat")
     return regions
 
@@ -211,34 +342,106 @@ def regency_label(name):
 
 def fetch_changesets():
     """Semua changeset yang bbox-nya menyentuh kotak Indonesia, 24 jam terakhir."""
-    bbox = ",".join(str(v) for v in INDONESIA_BBOX)
     found = {}
 
-    # a) changeset yang sudah ditutup dalam jendela waktu, dipaging mundur
-    upper = NOW
-    for page in range(1, 201):  # batas aman 200 halaman
-        url = (f"{OSM_API}/changesets.json?bbox={bbox}&closed=true"
-               f"&time={iso(START)},{iso(upper)}&limit=100")
-        batch = get_json(url).get("changesets", [])
+    def absorb(batch):
         new = 0
+        if not isinstance(batch, list):
+            raise RuntimeError("changesets: batch bukan list")
         for cs in batch:
-            if cs["id"] not in found:
-                found[cs["id"]] = cs
+            if not isinstance(cs, dict):
+                raise RuntimeError("changesets: entri bukan dict")
+            cid = cs.get("id")
+            if type(cid) is not int or cid <= 0:
+                raise RuntimeError(f"changesets: id tidak valid: {cid!r}")
+            if cid not in found:
+                found[cid] = cs
                 new += 1
-        print(f"  changeset halaman {page}: +{new} (total {len(found)})")
-        if len(batch) < 100 or new == 0:
-            break
-        oldest = min(parse_time(cs["created_at"]) for cs in batch)
-        if oldest <= START:
-            break
-        upper = oldest
-        time.sleep(1)
+        return new
 
-    # b) changeset yang masih terbuka
-    url = f"{OSM_API}/changesets.json?bbox={bbox}&open=true&limit=100"
-    for cs in get_json(url).get("changesets", []):
-        found.setdefault(cs["id"], cs)
+    def oldest_created(batch):
+        times = []
+        if not isinstance(batch, list):
+            return None
+        for cs in batch:
+            if not isinstance(cs, dict):
+                continue
+            raw = cs.get("created_at")
+            if not raw:
+                continue
+            try:
+                times.append(parse_time(raw))
+            except (ValueError, TypeError):
+                continue
+        return min(times) if times else None
 
+    def split_bbox(box):
+        minx, miny, maxx, maxy = box
+        if (maxx - minx) >= (maxy - miny):
+            mid = (minx + maxx) / 2
+            return [(minx, miny, mid, maxy), (mid, miny, maxx, maxy)]
+        mid = (miny + maxy) / 2
+        return [(minx, miny, maxx, mid), (minx, mid, maxx, maxy)]
+
+    def page_changesets(box, cursor, depth, closed):
+        # closed: cursor adalah batas atas `time` (mulai NOW); terbuka: cursor
+        # adalah batas `to` (mulai None). Halaman penuh yang macet (tanpa id
+        # baru, atau tanpa created_at terparsing untuk memajukan kursor)
+        # memecah bbox sepanjang sisi terpanjang, maks kedalaman 5, lalu
+        # paging dilanjutkan per sub-bbox dengan kursor yang sama.
+        bbox_s = ",".join(str(v) for v in box)
+        cap = 500 if closed else 200
+        label = "changeset" if closed else "changeset terbuka"
+        cur = cursor
+        for page in range(1, cap + 1):
+            if closed:
+                url = (f"{OSM_API}/changesets.json?bbox={bbox_s}&closed=true"
+                       f"&time={iso(START)},{iso(cur)}&limit=100")
+            elif cur is None:
+                url = f"{OSM_API}/changesets.json?bbox={bbox_s}&open=true&limit=100"
+            else:
+                url = (f"{OSM_API}/changesets.json?bbox={bbox_s}&open=true"
+                       f"&from=2000-01-01T00:00:00Z&to={iso(cur)}&limit=100")
+            payload = get_json(url)
+            if not isinstance(payload, dict):
+                raise RuntimeError("changesets: payload bukan dict")
+            batch = payload.get("changesets", [])
+            if not isinstance(batch, list):
+                raise RuntimeError("changesets: changesets bukan list")
+            new = absorb(batch)
+            print(f"  {label} halaman {page}: +{new} (total {len(found)})")
+            if len(batch) < 100:
+                return
+            stuck = new == 0
+            oldest = None
+            if not stuck:
+                oldest = oldest_created(batch)
+                stuck = oldest is None or (cur is not None and oldest >= cur)
+            if stuck:
+                if depth >= 5:
+                    raise RuntimeError(f"paging {label} macet pada bbox={bbox_s} kedalaman={depth}")
+                print(f"  ! paging {label} macet pada bbox={bbox_s} kedalaman={depth}: "
+                      f"memecah bbox menjadi dua dan melanjutkan dengan kursor yang sama",
+                      file=sys.stderr)
+                for sub in split_bbox(box):
+                    page_changesets(sub, cur, depth + 1, closed)
+                return
+            cur = oldest
+            time.sleep(1)
+        else:
+            kind = "tertutup" if closed else "terbuka"
+            raise RuntimeError(f"paging changeset {kind} mencapai batas halaman untuk bbox={bbox_s}")
+
+    # a) changeset yang sudah ditutup dalam jendela waktu, dipaging mundur per created_at.
+    # time=T1,T2 berarti closed_at>=T1 DAN created_at<=T2: halaman diteruskan melewati
+    # START agar changeset yang dibuat sebelum jendela tetapi ditutup di dalamnya ikut.
+    page_changesets(INDONESIA_BBOX, NOW, 0, True)
+
+    # b) changeset yang masih terbuka, dipaging mundur per created_at (from/to menyaring pembuatan)
+    page_changesets(INDONESIA_BBOX, None, 0, False)
+
+    if not found:
+        raise RuntimeError("Tidak ada changeset ditemukan; dianggap kegagalan inti")
     print(f"  {len(found)} changeset menyentuh kotak Indonesia")
     return list(found.values())
 
@@ -275,6 +478,7 @@ def fetch_users(uids):
     uids = list(uids)
     total_chunks = (len(uids) + 99) // 100
     failed_chunks = 0
+    skipped_items = 0
     for chunk_no, i in enumerate(range(0, len(uids), 100), 1):
         chunk = ",".join(str(u) for u in uids[i:i + 100])
         print(f"  user {chunk_no}/{total_chunks}")
@@ -284,19 +488,35 @@ def fetch_users(uids):
             failed_chunks += 1
             print(f"  ! gagal ambil user chunk {chunk_no}: {e}", file=sys.stderr)
             continue
-        for item in data.get("users", []):
-            u = item["user"]
-            users[u["id"]] = {
-                "name": u.get("display_name"),
+        items = data.get("users", []) if isinstance(data, dict) else []
+        if not isinstance(items, list):
+            items = []
+        for item in items:
+            if not isinstance(item, dict):
+                skipped_items += 1
+                continue
+            u = item.get("user")
+            if not isinstance(u, dict):
+                skipped_items += 1
+                continue
+            uid = u.get("id")
+            if uid is None:
+                skipped_items += 1
+                continue
+            cs_total = u.get("changesets")
+            users[uid] = {
+                "name": u.get("display_name") or str(uid),
                 "account_created": u.get("account_created"),
-                "changesets_total": (u.get("changesets") or {}).get("count"),
+                "changesets_total": cs_total.get("count") if isinstance(cs_total, dict) else None,
             }
         time.sleep(1)
+    if skipped_items:
+        print(f"  ! {skipped_items} item user malformed dilewati", file=sys.stderr)
     if failed_chunks:
-        pct = failed_chunks * 100 // max(1, total_chunks)
-        print(f"  ! {failed_chunks}/{total_chunks} user chunk(s) gagal ({pct}%)", file=sys.stderr)
+        pct = failed_chunks * 100 / max(1, total_chunks)
+        print(f"  ! {failed_chunks}/{total_chunks} user chunk(s) gagal ({pct:g}%)", file=sys.stderr)
         if pct > 20:
-            raise RuntimeError(f"Terlalu banyak chunk user gagal: {pct}%")
+            raise RuntimeError(f"Terlalu banyak chunk user gagal: {pct:g}%")
     return users
 
 
@@ -317,11 +537,38 @@ def current_hour_seq():
     raise RuntimeError("sequenceNumber tidak ditemukan")
 
 
+def _empty_bucket():
+    return {"create": Counter(), "modify": Counter(), "delete": Counter(), "tags": Counter()}
+
+
+def _minute_key(ts):
+    """Kunci bucket menit hanya untuk timestamp berpola YYYY-MM-DDTHH:MM
+    dengan jam/menit valid; selain itu bucket "" (tanpa timestamp)."""
+    if not isinstance(ts, str) or len(ts) < 16:
+        return ""
+    if ts[4] != "-" or ts[7] != "-" or ts[10] != "T" or ts[13] != ":":
+        return ""
+    digits = ts[0:4] + ts[5:7] + ts[8:10] + ts[11:13] + ts[14:16]
+    if not digits.isdigit():
+        return ""
+    hour = int(ts[11:13])
+    minute = int(ts[14:16])
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return ""
+    return ts[:16]
+
+
 def summarize_diff(raw_gz, candidate_ids):
-    """Ringkasan per changeset dari satu file .osc.gz, hanya untuk kandidat."""
+    """Ringkasan per changeset dari satu file .osc.gz, hanya untuk kandidat.
+
+    Hitungan juga disimpan per menit timestamp elemen ("by_minute") agar agregasi
+    dapat menyaring jendela [START, NOW] secara presisi dari cache; bucket menit
+    kosong "" berarti elemen tanpa timestamp (ikut dihitung, tidak masuk jam sibuk).
+    """
     per_cs = defaultdict(lambda: {"create": Counter(), "modify": Counter(),
                                   "delete": Counter(), "tags": Counter(),
-                                  "first": None, "last": None})
+                                  "first": None, "last": None,
+                                  "by_minute": defaultdict(_empty_bucket)})
     action = None
     stream = gzip.GzipFile(fileobj=io.BytesIO(raw_gz))
     elem_count = 0
@@ -335,29 +582,140 @@ def summarize_diff(raw_gz, candidate_ids):
             elem_count += 1
             if elem_count % 50_000 == 0:
                 print(f"      ... {elem_count} elemen diproses", flush=True)
-            cs_id = int(el.get("changeset", "0"))
-            if cs_id in candidate_ids and action:
+            try:
+                raw_cs = el.get("changeset", "0")
+                cs_id = int(raw_cs) if raw_cs is not None else None
+                if cs_id is None or cs_id not in candidate_ids or not action:
+                    continue
                 s = per_cs[cs_id]
                 s[action][tag] += 1
                 ts = el.get("timestamp")
                 if ts:
                     s["first"] = min(s["first"] or ts, ts)
                     s["last"] = max(s["last"] or ts, ts)
+                bucket = s["by_minute"][_minute_key(ts)]
+                bucket[action][tag] += 1
                 if action != "delete":
                     for t in el.findall("tag"):
                         k = t.get("k")
-                        if k in VALUE_KEYS:
-                            s["tags"][f"{k}={t.get('v')}"] += 1
-                        else:
-                            s["tags"][k] += 1
-            el.clear()
+                        if k is None:
+                            continue
+                        v = t.get("v")
+                        if k in VALUE_KEYS and v is None:
+                            continue
+                        key = f"{k}={v}" if k in VALUE_KEYS else k
+                        s["tags"][key] += 1
+                        bucket["tags"][key] += 1
+            except (ValueError, TypeError):
+                pass
+            finally:
+                el.clear()
         elif tag in ("create", "modify", "delete"):
             action = None
             el.clear()
     # Counter -> dict agar bisa disimpan JSON
     return {str(k): {a: dict(v[a]) for a in ("create", "modify", "delete", "tags")}
-            | {"first": v["first"], "last": v["last"]}
+            | {"first": v["first"], "last": v["last"],
+               "by_minute": {m: {a: dict(b[a]) for a in ("create", "modify", "delete", "tags")}
+                             for m, b in v["by_minute"].items()}}
             for k, v in per_cs.items()}
+
+
+def _clean_counts(raw):
+    if not isinstance(raw, dict):
+        return {}
+    return {k: v for k, v in raw.items() if type(v) is int and v >= 0}
+
+
+def _apply_summary_entry(s, start_min, end_min, actions, cs_counter, tags, hours=None):
+    """Terapkan satu entri ringkasan changeset ke akumulator agregasi utama.
+
+    Hanya bucket per menit di dalam [start_min, end_min] yang dihitung (bucket ""
+    dari elemen tanpa timestamp selalu ikut). Mengembalikan jumlah elemen yang masuk.
+    """
+    total = 0
+    if not isinstance(s, dict):
+        return 0
+    if "by_minute" in s:
+        buckets = s.get("by_minute")
+        if not isinstance(buckets, dict) or not buckets:
+            return 0
+        for minute, b in buckets.items():
+            if not isinstance(b, dict):
+                continue
+            if minute and not isinstance(minute, str):
+                continue
+            if minute and not (start_min <= minute <= end_min):
+                continue
+            for a in actions:
+                counts = _clean_counts(b.get(a) or {})
+                actions[a].update(counts)
+                cs_counter[a] += sum(counts.values())
+                total += sum(counts.values())
+            tags.update(_clean_counts(b.get("tags") or {}))
+            if hours is not None and isinstance(minute, str) and len(minute) >= 13:
+                try:
+                    hours[(int(minute[11:13]) + 7) % 24] += sum(
+                        sum(_clean_counts(b.get(a) or {}).values())
+                        for a in actions)
+                except (ValueError, TypeError):
+                    pass
+        return total
+    # Format lama (seharusnya sudah divalidasi ulang saat load): saring kasar per changeset
+    if s.get("last") and isinstance(s.get("last"), str) and s["last"][:16] < start_min:
+        return 0
+    for a in actions:
+        counts = _clean_counts(s.get(a) or {})
+        actions[a].update(counts)
+        cs_counter[a] += sum(counts.values())
+        total += sum(counts.values())
+    tags.update(_clean_counts(s.get("tags") or {}))
+    return total
+
+
+def _summary_format_ok(summ):
+    """Format cache v2 wajib membawa bucket per menit tak kosong di tiap entri;
+    dict keseluruhan {} sah untuk jam tanpa kandidat sejak bernama v2."""
+    if not isinstance(summ, dict):
+        return False
+    for cs_id, s in summ.items():
+        # Kunci harus string digit kanonik positif (hasil str(id) saat tulis cache).
+        if not isinstance(cs_id, str) or not cs_id.isascii() or not cs_id.isdigit():
+            return False
+        try:
+            cid = int(cs_id)
+        except ValueError:
+            return False
+        if cid <= 0 or cs_id != str(cid):
+            return False
+        if not isinstance(s, dict):
+            return False
+        buckets = s.get("by_minute")
+        if not isinstance(buckets, dict) or not buckets:
+            return False
+        for field in ("create", "modify", "delete", "tags"):
+            raw = s.get(field)
+            if not isinstance(raw, dict):
+                return False
+            for v in raw.values():
+                if type(v) is not int or v < 0:
+                    return False
+        for fl in ("first", "last"):
+            if fl in s and s[fl] is not None and not isinstance(s[fl], str):
+                return False
+        for mk, b in buckets.items():
+            if mk != "" and _minute_key(mk) != mk:
+                return False
+            if not isinstance(b, dict):
+                return False
+            for field in ("create", "modify", "delete", "tags"):
+                raw = b.get(field)
+                if not isinstance(raw, dict):
+                    return False
+                for v in raw.values():
+                    if type(v) is not int or v < 0:
+                        return False
+    return True
 
 
 def load_hour_summaries(candidate_ids):
@@ -365,20 +723,38 @@ def load_hour_summaries(candidate_ids):
     latest = current_hour_seq()
     seqs = list(range(latest - 24, latest + 1))  # 25 jam agar tepi jendela tertutup
     summaries = []
+    failed = []
     for i, seq in enumerate(seqs, 1):
-        path = os.path.join(HOURS_DIR, f"{seq}.json")
-        if os.path.exists(path):
-            with open(path) as f:
-                summaries.append(json.load(f))
-            print(f"[{i}/25] diff #{seq}: dari cache")
+        path = os.path.join(HOURS_DIR, f"{seq}.v2.json")
+        summ = None
+        try:
+            if os.path.exists(path):
+                try:
+                    with open(path) as f:
+                        cached = json.load(f)
+                    if _summary_format_ok(cached):
+                        summ = cached
+                        print(f"[{i}/25] diff #{seq}: dari cache")
+                    else:
+                        print(f"[{i}/25] diff #{seq}: format cache lama, menghitung ulang ...")
+                except Exception as e:  # noqa: BLE001 - cache korup dihitung ulang dari jaringan
+                    print(f"[{i}/25] diff #{seq}: cache korup ({e}), menghitung ulang ...", file=sys.stderr)
+            if summ is None:
+                print(f"[{i}/25] diff #{seq}: mengunduh & memproses ...", flush=True)
+                raw = http_get(f"{REPL_HOUR}/{seq_path(seq)}.osc.gz", timeout=600)
+                summ = summarize_diff(raw, candidate_ids)
+                if not _summary_format_ok(summ):
+                    raise RuntimeError("format ringkasan hasil parse tidak valid")
+                try:
+                    atomic_write_json(path, summ)
+                except Exception as e:  # noqa: BLE001 - gagal tulis cache tidak membatalkan ringkasan
+                    print(f"  ! Gagal menulis cache diff #{seq}: {e}", file=sys.stderr)
+                time.sleep(1)
+        except Exception as e:  # noqa: BLE001 - seq gagal dicatat; seq lain tetap dikumpulkan
+            failed.append(seq)
+            print(f"[{i}/25] diff #{seq}: GAGAL ({e})", file=sys.stderr)
             continue
-        print(f"[{i}/25] diff #{seq}: mengunduh & memproses ...", flush=True)
-        raw = http_get(f"{REPL_HOUR}/{seq_path(seq)}.osc.gz", timeout=600)
-        summ = summarize_diff(raw, candidate_ids)
-        with open(path, "w") as f:
-            json.dump(summ, f)
         summaries.append(summ)
-        time.sleep(1)
     # buang cache lama
     for name in os.listdir(HOURS_DIR):
         try:
@@ -386,7 +762,75 @@ def load_hour_summaries(candidate_ids):
                 os.remove(os.path.join(HOURS_DIR, name))
         except ValueError:
             pass
+    if failed:
+        raise RuntimeError(f"Gagal memuat ringkasan diff untuk seq: {failed}")
     return summaries
+
+
+def _load_candidate_union():
+    """Gabungan candidate_ids dari run-run terakhir (48 jam).
+
+    Ringkasan jam baru dihitung untuk gabungan ini, bukan hanya kandidat run
+    berjalan, sehingga changeset yang baru menjadi kandidat pada run berikutnya
+    tidak kehilangan elemennya di file jam yang sudah ter-cache. Agregasi tetap
+    menyaring ke changeset assigned run berjalan. Sisa tepi: changeset yang
+    pertama kali menjadi kandidat >48 jam setelah jamnya diproses masih bisa
+    kehilangan elemen jam itu; terukur ~0 pada data lokal.
+    """
+    path = os.path.join(CACHE, "candidate_ids.json")
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except Exception as e:  # noqa: BLE001 - gabungan korup dimulai dari kosong
+        print(f"  ! Cache gabungan kandidat korup ({e}); mulai dari kosong", file=sys.stderr)
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    cutoff = NOW - timedelta(hours=48)
+    union = {}
+    for cid, seen in data.items():
+        try:
+            seen_dt = parse_time(seen)
+            clamped = seen
+            if seen_dt > NOW:
+                seen_dt = NOW
+                clamped = iso(NOW)
+            if seen_dt >= cutoff:
+                union[int(cid)] = clamped
+        except (ValueError, TypeError):
+            continue
+    return _trim_candidate_union(union)
+
+
+def _trim_candidate_union(union, limit=5000):
+    if len(union) <= limit:
+        return union
+
+    def sort_key(item):
+        try:
+            return parse_time(item[1])
+        except (ValueError, TypeError):
+            return datetime.min.replace(tzinfo=timezone.utc)
+
+    newest = sorted(union.items(), key=sort_key, reverse=True)[:limit]
+    return dict(newest)
+
+
+def _save_candidate_union(union, current_ids):
+    seen = iso(NOW)
+    for cid in current_ids:
+        union[cid] = seen
+    trimmed = _trim_candidate_union(union)
+    if trimmed is not union:
+        union.clear()
+        union.update(trimmed)
+    try:
+        atomic_write_json(os.path.join(CACHE, "candidate_ids.json"),
+                          {str(k): v for k, v in union.items()})
+    except Exception as e:  # noqa: BLE001 - kegagalan mencatat gabungan tidak membatalkan build
+        print(f"  ! Gabungan kandidat gagal disimpan: {e}", file=sys.stderr)
 
 
 # ---------------------------------------------------------------------------
@@ -399,6 +843,7 @@ LEVEL_NAME = {1: "major", 2: "normal", 3: "minor"}
 def fetch_osmose():
     current = {}
     levels_ok = set()
+    skipped_groups = 0
     for level in (1, 2, 3):
         q = urllib.parse.urlencode({"country": "indonesia*", "item": "xxxx", "level": level})
         try:
@@ -406,38 +851,117 @@ def fetch_osmose():
         except NET_ERRORS as e:
             print(f"  ! Osmose level {level} ({LEVEL_NAME[level]}) gagal: {e}", file=sys.stderr)
             continue
+        if not isinstance(data, dict):
+            print(f"  ! Osmose level {level} payload bukan dict; dilewati", file=sys.stderr)
+            time.sleep(2)
+            continue
+        groups = data.get("errors_groups")
+        if not isinstance(groups, list):
+            print(f"  ! Osmose level {level} errors_groups bukan list; dilewati", file=sys.stderr)
+            time.sleep(2)
+            continue
         levels_ok.add(level)
-        for g in data.get("errors_groups", []):
-            key = f"{g['item']}/{g['class']}"
-            row = current.setdefault(key, {
-                "item": g["item"], "class": g["class"], "title": g.get("title"),
-                "menu": g.get("menu"), "level": LEVEL_NAME[level], "count": 0,
-            })
-            row["count"] += g.get("count", 0)
+        for g in groups:
+            try:
+                if not isinstance(g, dict):
+                    skipped_groups += 1
+                    continue
+                item, klass = g.get("item"), g.get("class")
+                if type(item) is not int or type(klass) is not int:
+                    skipped_groups += 1
+                    continue
+                title, menu = g.get("title"), g.get("menu")
+                if (title is not None and not isinstance(title, str)) \
+                        or (menu is not None and not isinstance(menu, str)):
+                    skipped_groups += 1
+                    continue
+                raw_count = g.get("count", 0)
+                if raw_count is None or type(raw_count) is bool:
+                    skipped_groups += 1
+                    continue
+                if type(raw_count) is int:
+                    cnt = raw_count
+                elif type(raw_count) is float and math.isfinite(raw_count) and raw_count == int(raw_count):
+                    cnt = int(raw_count)
+                else:
+                    skipped_groups += 1
+                    continue
+                if cnt < 0:
+                    skipped_groups += 1
+                    continue
+                key = f"{item}/{klass}"
+                row = current.setdefault(key, {
+                    "item": item, "class": klass, "title": title,
+                    "menu": menu, "level": LEVEL_NAME[level], "count": 0,
+                })
+                row["count"] += cnt
+            except Exception:  # noqa: BLE001 - satu grup malformed tidak membatalkan seksi
+                skipped_groups += 1
+                continue
         time.sleep(2)
+    if skipped_groups:
+        print(f"  ! {skipped_groups} grup Osmose malformed dilewati", file=sys.stderr)
 
     if 1 not in levels_ok:
         print("  !! PERINGATAN: Osmose level 1 (major) GAGAL — issue kritis mungkin terlewat", file=sys.stderr)
+    if not levels_ok:
+        # Semua level gagal: bukan data kosong yang sah, melainkan tidak terjangkau.
+        # Frontend menampilkan keadaan "tidak bisa dihubungi" untuk None.
+        print("  ! Osmose semua level gagal; seksi ditandai tidak terjangkau", file=sys.stderr)
+        return None
+    if not current:
+        print("  ! Osmose: payload valid berbentuk baik tetapi tanpa grup valid; "
+              "seksi ditandai tidak terjangkau", file=sys.stderr)
+        return None
 
     # Bandingkan dengan snapshot sekitar 24 jam lalu untuk melihat yang baru.
+    # Snapshot hanya disimpan bila semua level berhasil, agar kegagalan parsial
+    # tidak menjadi baseline yang menghasilkan lonjakan palsu sehari kemudian.
     snap_path = os.path.join(CACHE, "osmose_snapshots.json")
     snaps = []
     if os.path.exists(snap_path):
-        with open(snap_path) as f:
-            snaps = json.load(f)
+        try:
+            with open(snap_path) as f:
+                loaded = json.load(f)
+            if isinstance(loaded, list):
+                snaps = loaded
+            else:
+                print("  ! osmose_snapshots.json bukan list; mulai dari kosong", file=sys.stderr)
+        except Exception as e:  # noqa: BLE001 - snapshot korup dimulai dari kosong
+            print(f"  ! osmose_snapshots.json korup ({e}); mulai dari kosong", file=sys.stderr)
+    valid_snaps = []
+    for s in snaps:
+        try:
+            # Hanya snapshot format baru (v2, ditulis utuh) yang layak menjadi baseline;
+            # snapshot lama yang mungkin parsial dibuang sekali saat transisi deploy.
+            if isinstance(s, dict) and s.get("v") == 2 and isinstance(s.get("counts"), dict) \
+                    and all(type(v) is int and v >= 0 for v in s["counts"].values()):
+                parse_time(s["time"])
+                valid_snaps.append(s)
+        except Exception:  # noqa: BLE001 - snapshot rusak dilewati
+            continue
+    snaps = valid_snaps
     counts_now = {k: v["count"] for k, v in current.items()}
-    snaps.append({"time": iso(NOW), "counts": counts_now})
-    snaps = [s for s in snaps if parse_time(s["time"]) > NOW - timedelta(hours=30)]
-    with open(snap_path, "w") as f:
-        json.dump(snaps, f)
 
-    # snapshot tertua yang usianya >= 20 jam dipakai sebagai pembanding
-    base = next((s for s in snaps if parse_time(s["time"]) <= NOW - timedelta(hours=20)), None)
+    # Baseline: snapshot berumur >= 20 jam yang paling dekat ke 24 jam lalu
+    target = NOW - timedelta(hours=24)
+    eligible = [s for s in snaps if parse_time(s["time"]) <= NOW - timedelta(hours=20)]
+    base = min(eligible, key=lambda s: abs((parse_time(s["time"]) - target).total_seconds()), default=None)
+
+    if levels_ok == {1, 2, 3}:
+        snaps = [s for s in snaps if s["time"] != iso(NOW)]
+        snaps.append({"time": iso(NOW), "v": 2, "counts": counts_now})
+        snaps = [s for s in snaps if parse_time(s["time"]) > NOW - timedelta(hours=30)]
+        atomic_write_json(snap_path, snaps)
+    else:
+        print(f"  ! Osmose parsial (level berhasil: {sorted(levels_ok)}); snapshot tidak disimpan, tanpa pembanding", file=sys.stderr)
+        base = None
     for k, v in current.items():
         v["change_24h"] = (v["count"] - base["counts"].get(k, 0)) if base else None
 
     rows = list(current.values())
     return {
+        "has_baseline": base is not None,
         "compared_with": base["time"] if base else None,
         "top_open": sorted(rows, key=lambda r: -r["count"])[:10],
         "top_new": sorted([r for r in rows if (r["change_24h"] or 0) > 0],
@@ -451,10 +975,12 @@ def fetch_osmose():
 # ---------------------------------------------------------------------------
 
 def _forum_topic(t, source):
+    if not isinstance(t, dict):
+        t = {}
     return {
-        "id": t["id"],
+        "id": t.get("id"),
         "title": t.get("title") or t.get("fancy_title"),
-        "url": f"{FORUM}/t/{t.get('slug', 'topic')}/{t['id']}",
+        "url": f"{FORUM}/t/{t.get('slug') or 'topic'}/{t.get('id')}",
         "created_at": t.get("created_at"),
         "last_posted_at": t.get("last_posted_at") or t.get("bumped_at"),
         "posts_count": t.get("posts_count"),
@@ -466,21 +992,59 @@ def _forum_topic(t, source):
 
 def fetch_forum():
     topics = {}
+    malformed = 0
 
     # a) Topik di kategori Indonesia yang ada aktivitas dalam 24 jam
+    last_more_url = None
+    capped = False
     for page in range(5):
         data = get_json(f"{FORUM}/c/{FORUM_CATEGORY}/l/latest.json?page={page}")
-        batch = data.get("topic_list", {}).get("topics", [])
+        if not isinstance(data, dict):
+            data = {}
+        raw_topic_list = data.get("topic_list")
+        topic_list = raw_topic_list if isinstance(raw_topic_list, dict) else {}
+        batch = topic_list.get("topics", [])
+        if not isinstance(batch, list):
+            batch = []
+        last_more_url = topic_list.get("more_topics_url")
         older_seen = False
         for t in batch:
-            last = t.get("last_posted_at") or t.get("bumped_at")
-            if last and parse_time(last) >= START:
-                topics[t["id"]] = _forum_topic(t, "kategori Indonesia")
-            elif not t.get("pinned"):
-                older_seen = True
-        if older_seen or not batch or not data["topic_list"].get("more_topics_url"):
+            try:
+                if not isinstance(t, dict):
+                    malformed += 1
+                    continue
+                if t.get("id") is None:
+                    malformed += 1
+                    continue
+                last = t.get("last_posted_at") or t.get("bumped_at")
+                if not last:
+                    continue
+                try:
+                    last_dt = parse_time(last)
+                except (ValueError, TypeError):
+                    malformed += 1
+                    continue
+                if last_dt > NOW:
+                    # Aktivitas selama build berjalan (sesudah NOW dibekukan): lewati
+                    # tanpa dianggap lebih tua, agar paging tidak berhenti prematur.
+                    continue
+                if last_dt >= START:
+                    topics[t["id"]] = _forum_topic(t, "kategori Indonesia")
+                elif not t.get("pinned"):
+                    older_seen = True
+            except Exception:  # noqa: BLE001 - satu topik malformed tidak membatalkan seksi
+                malformed += 1
+                continue
+        if older_seen or not batch or not last_more_url:
             break
+        if page == 4:
+            capped = bool(last_more_url)
         time.sleep(1)
+    else:
+        capped = bool(last_more_url)
+    if capped:
+        print("  ! paging forum mencapai batas 5 halaman dan masih ada more_topics_url; "
+              "topik berikutnya mungkin terlewat", file=sys.stderr)
 
     # b) Topik di kategori lain yang menyebut Indonesia
     day = (START - timedelta(days=1)).strftime("%Y-%m-%d")
@@ -491,19 +1055,53 @@ def fetch_forum():
         except Exception as e:  # noqa: BLE001 - satu istilah gagal tidak membatalkan pencarian lain
             print(f"  ! pencarian forum '{term}' gagal: {e}", file=sys.stderr)
             continue
-        tmap = {t["id"]: t for t in data.get("topics", [])}
-        for p in data.get("posts", []):
-            if parse_time(p["created_at"]) < START:
-                continue
-            t = tmap.get(p["topic_id"])
-            if t and t["id"] not in topics:
-                topics[t["id"]] = _forum_topic(t, "pencarian")
+        if not isinstance(data, dict):
+            data = {}
+        tmap = {}
+        raw_topics = data.get("topics", [])
+        if isinstance(raw_topics, list):
+            for t in raw_topics:
+                if isinstance(t, dict) and t.get("id") is not None:
+                    tmap[t["id"]] = t
+                else:
+                    malformed += 1
+        raw_posts = data.get("posts", [])
+        if isinstance(raw_posts, list):
+            for p in raw_posts:
+                try:
+                    if not isinstance(p, dict):
+                        malformed += 1
+                        continue
+                    created = p.get("created_at")
+                    if not created:
+                        malformed += 1
+                        continue
+                    try:
+                        created_dt = parse_time(created)
+                    except (ValueError, TypeError):
+                        malformed += 1
+                        continue
+                    if not (START <= created_dt <= NOW):
+                        continue
+                    t = tmap.get(p.get("topic_id"))
+                    if t and t.get("id") is not None and t["id"] not in topics:
+                        topics[t["id"]] = _forum_topic(t, "pencarian")
+                except Exception:  # noqa: BLE001 - satu post malformed tidak membatalkan seksi
+                    malformed += 1
+                    continue
         time.sleep(2)
+    if malformed:
+        print(f"  ! {malformed} entri forum malformed dilewati", file=sys.stderr)
 
     rows = sorted(topics.values(), key=lambda r: r["last_posted_at"] or "", reverse=True)
-    start_s = iso(START)
     for r in rows:
-        r["new"] = bool(r["created_at"] and r["created_at"] >= start_s)
+        is_new = False
+        if r.get("created_at"):
+            try:
+                is_new = parse_time(r["created_at"]) >= START
+            except (ValueError, TypeError):
+                is_new = False
+        r["new"] = bool(is_new)
     return {
         "category_url": f"{FORUM}/c/{FORUM_CATEGORY}",
         "active_topics": len(rows),
@@ -525,6 +1123,7 @@ def fetch_notes(provinces):
     """
     minx, miny, maxx, maxy = INDONESIA_BBOX
     notes = {}
+    skipped_notes = 0
     x = minx
     while x < maxx:
         y = miny
@@ -537,8 +1136,27 @@ def fetch_notes(provinces):
                 url = (f"{OSM_API}/notes.json?bbox={tile[0]},{tile[1]},{tile[2]},{tile[3]}"
                        f"&closed=1&limit=10000")
                 try:
-                    for f in get_json(url).get("features", []):
-                        notes[f["properties"]["id"]] = f
+                    payload = get_json(url)
+                    features = payload.get("features", []) if isinstance(payload, dict) else []
+                    if not isinstance(features, list):
+                        features = []
+                    if len(features) == 10000:
+                        print(f"  ! PERINGATAN: notes tile {tile} bbox={tile[0]},{tile[1]},{tile[2]},{tile[3]} "
+                              f"mengembalikan tepat 10000 feature; kemungkinan terpotong (truncation), "
+                              f"sebagian catatan pada tile ini mungkin terlewat", file=sys.stderr)
+                    for f in features:
+                        try:
+                            if not isinstance(f, dict):
+                                skipped_notes += 1
+                                continue
+                            props = f.get("properties")
+                            if not isinstance(props, dict) or props.get("id") is None:
+                                skipped_notes += 1
+                                continue
+                            notes[props["id"]] = f
+                        except Exception:  # noqa: BLE001 - satu feature malformed dilewati
+                            skipped_notes += 1
+                            continue
                 except NET_ERRORS as e:
                     print(f"  ! notes bbox={tile[0]},{tile[1]},{tile[2]},{tile[3]}: {e}", file=sys.stderr)
                 time.sleep(1)
@@ -547,37 +1165,70 @@ def fetch_notes(provinces):
 
     opened, closed = [], []
     for f in notes.values():
-        p = f["properties"]
-        lon, lat = f["geometry"]["coordinates"]
-        prov = region_of(lon, lat, provinces)
-        if not prov:
+        try:
+            if not isinstance(f, dict):
+                skipped_notes += 1
+                continue
+            p = f.get("properties")
+            if not isinstance(p, dict) or p.get("id") is None:
+                skipped_notes += 1
+                continue
+            geom = f.get("geometry")
+            if not isinstance(geom, dict):
+                skipped_notes += 1
+                continue
+            coords = geom.get("coordinates")
+            if not isinstance(coords, (list, tuple)) or len(coords) < 2:
+                skipped_notes += 1
+                continue
+            lon, lat = coords[0], coords[1]
+            # Koordinat harus numerik; round() di bawah akan melempar bila tidak.
+            prov = region_of(lon, lat, provinces)
+            if not prov:
+                continue
+            comments = p.get("comments") or []
+            if not isinstance(comments, list):
+                comments = []
+            first = comments[0] if comments else {}
+            if not isinstance(first, dict):
+                first = {}
+            closed_at_raw = p.get("closed_at")
+            closed_dt = parse_time(closed_at_raw) if closed_at_raw else None
+            closed_in_window = bool(closed_dt is not None and START <= closed_dt <= NOW)
+            closer = None
+            if closed_in_window:
+                closer = next((c.get("user") for c in reversed(comments)
+                               if isinstance(c, dict) and c.get("action") == "closed"), None)
+            text_val = first.get("text") or ""
+            if not isinstance(text_val, str):
+                text_val = str(text_val)
+            row = {
+                "id": p["id"],
+                "url": f"https://www.openstreetmap.org/note/{p['id']}",
+                "province": prov,
+                "lat": round(lat, 5), "lon": round(lon, 5),
+                "text": text_val[:160],
+                "by": first.get("user") or "anonim",
+                "closed": closed_in_window,
+            }
+            date_created = p.get("date_created")
+            created_dt = parse_time(date_created) if date_created else None
+            if created_dt is not None and START <= created_dt <= NOW:
+                opened_row = row | {"time": date_created}
+                if closed_in_window:
+                    opened_row |= {"closed_by": closer or "anonim", "closed_at": closed_at_raw}
+                opened.append(opened_row)
+            if closed_in_window:
+                closed.append(row | {"time": closed_at_raw, "closed_at": closed_at_raw,
+                                     "closed_by": closer or "anonim"})
+        except Exception:  # noqa: BLE001 - satu feature malformed tidak membatalkan seksi notes
+            skipped_notes += 1
             continue
-        comments = p.get("comments") or []
-        first = comments[0] if comments else {}
-        closed_at = p.get("closed_at")
-        closer = None
-        if closed_at:
-            closer = next((c.get("user") for c in reversed(comments) if c.get("action") == "closed"), None)
-        row = {
-            "id": p["id"],
-            "url": f"https://www.openstreetmap.org/note/{p['id']}",
-            "province": prov,
-            "lat": round(lat, 5), "lon": round(lon, 5),
-            "text": (first.get("text") or "")[:160],
-            "by": first.get("user") or "anonim",
-            "closed": bool(closed_at),
-        }
-        if p.get("date_created") and parse_time(p["date_created"]) >= START:
-            opened_row = row | {"time": p["date_created"]}
-            if closed_at:
-                opened_row |= {"closed_by": closer or "anonim", "closed_at": closed_at}
-            opened.append(opened_row)
-        if closed_at and parse_time(closed_at) >= START:
-            closed.append(row | {"time": closed_at, "closed_at": closed_at,
-                                 "closed_by": closer or "anonim"})
+    if skipped_notes:
+        print(f"  ! {skipped_notes} catatan/feature notes malformed dilewati", file=sys.stderr)
 
-    opened.sort(key=lambda r: r["time"], reverse=True)
-    closed.sort(key=lambda r: r["time"], reverse=True)
+    opened.sort(key=lambda r: parse_time(r["time"]), reverse=True)
+    closed.sort(key=lambda r: parse_time(r["time"]), reverse=True)
     return {
         "opened": len(opened),
         "closed": len(closed),
@@ -597,30 +1248,89 @@ TM_API_HOSTS = [
 
 
 def fetch_tasking_manager():
-    q = "country=Indonesia&orderBy=last_updated&orderByType=DESC&projectStatuses=PUBLISHED&page=1"
     for host in TM_API_HOSTS:
         try:
-            data = get_json(f"{host}/projects/?{q}", timeout=60, retries=1)
+            rows = []
+            seen_ids = set()
+            capped = False
+            for page in range(1, 51):
+                q = (f"country=Indonesia&orderBy=last_updated&orderByType=DESC"
+                     f"&projectStatuses=PUBLISHED&page={page}")
+                data = get_json(f"{host}/projects/?{q}", timeout=60, retries=1)
+                if not isinstance(data, dict):
+                    data = {}
+                results = data.get("results", [])
+                if not isinstance(results, list):
+                    results = []
+                meta = {}
+                for container in (data.get("pagination"), data.get("metadata"), data):
+                    if isinstance(container, dict) and ("total" in container or "pageSize" in container):
+                        meta = container
+                        break
+                total = None
+                page_size = None
+                try:
+                    if meta.get("total") is not None:
+                        total = int(meta["total"])
+                except (ValueError, TypeError):
+                    total = None
+                try:
+                    raw_ps = meta.get("pageSize")
+                    if raw_ps is None:
+                        raw_ps = meta.get("page_size")
+                    if raw_ps is not None:
+                        page_size = int(raw_ps)
+                except (ValueError, TypeError):
+                    page_size = None
+                if not results:
+                    break
+                for p in results:
+                    if not isinstance(p, dict):
+                        continue
+                    pid = p.get("projectId")
+                    if pid is None or pid in seen_ids:
+                        continue
+                    seen_ids.add(pid)
+                    upd = p.get("lastUpdated")
+                    active = False
+                    if upd:
+                        try:
+                            active = bool(START <= parse_time(upd) <= NOW)
+                        except (ValueError, TypeError):
+                            active = False
+                    rows.append({
+                        "id": pid,
+                        "name": p.get("name"),
+                        "url": f"https://tasks.hotosm.org/projects/{pid}",
+                        "organisation": p.get("organisationName"),
+                        "mapped": p.get("percentMapped"),
+                        "validated": p.get("percentValidated"),
+                        "last_updated": upd,
+                        "active_24h": active,
+                    })
+                if total is not None:
+                    effective_size = page_size if page_size else len(results)
+                    if len(seen_ids) >= total:
+                        break
+                    if effective_size and page * effective_size >= total:
+                        break
+                if page_size is not None and len(results) < page_size:
+                    break
+                if page >= 50:
+                    capped = True
+                    break
+                time.sleep(1)
+            else:
+                capped = True
+            if capped:
+                print("  ! paging Tasking Manager mencapai batas 50 halaman", file=sys.stderr)
+            return {
+                "active_24h": sum(r["active_24h"] for r in rows),
+                "projects": rows[:10],
+            }
         except Exception as e:  # noqa: BLE001 - host gagal tidak membatalkan host cadangan
             print(f"  ! Tasking Manager {host}: {e}", file=sys.stderr)
             continue
-        rows = []
-        for p in data.get("results", []):
-            upd = p.get("lastUpdated")
-            rows.append({
-                "id": p.get("projectId"),
-                "name": p.get("name"),
-                "url": f"https://tasks.hotosm.org/projects/{p.get('projectId')}",
-                "organisation": p.get("organisationName"),
-                "mapped": p.get("percentMapped"),
-                "validated": p.get("percentValidated"),
-                "last_updated": upd,
-                "active_24h": bool(upd and parse_time(upd) >= START),
-            })
-        return {
-            "active_24h": sum(r["active_24h"] for r in rows),
-            "projects": rows[:10],
-        }
     return None
 
 
@@ -647,17 +1357,41 @@ def load_organised_teams():
 # 9. Riwayat untuk tren (retensi 366 hari di cache)
 # ---------------------------------------------------------------------------
 
-def update_history(summary):
+def update_history(summary, persist=True):
     path = os.path.join(CACHE, "history.json")
     hist = []
     if os.path.exists(path):
-        with open(path) as f:
-            hist = json.load(f)
-    hist = [h for h in hist if h["time"] != summary["time"]] + [summary]
+        try:
+            with open(path) as f:
+                loaded = json.load(f)
+            if isinstance(loaded, list):
+                hist = loaded
+            else:
+                print("  ! history.json bukan list; mulai dari kosong", file=sys.stderr)
+        except Exception as e:  # noqa: BLE001 - riwayat korup dimulai dari kosong
+            print(f"  ! history.json korup ({e}); mulai dari kosong", file=sys.stderr)
+    valid = []
+    for h in hist:
+        try:
+            if not isinstance(h, dict):
+                continue
+            parse_time(h["time"])
+            core = ("contributors", "changesets", "changes", "create", "modify", "delete")
+            if all(k in h for k in core) \
+                    and all(type(h[k]) is int and h[k] >= 0 for k in core) \
+                    and ("new_mappers" not in h
+                         or (type(h["new_mappers"]) is int and h["new_mappers"] >= 0)):
+                cmd_total = h["create"] + h["modify"] + h["delete"]
+                if h.get("changes") != cmd_total:
+                    h["changes"] = cmd_total
+                valid.append(h)
+        except Exception:  # noqa: BLE001 - entri rusak dilewati
+            continue
+    hist = [h for h in valid if h["time"] != summary["time"]] + [summary]
     hist = [h for h in hist if parse_time(h["time"]) > NOW - timedelta(days=366, hours=2)]
     hist.sort(key=lambda h: h["time"])
-    with open(path, "w") as f:
-        json.dump(hist, f)
+    if persist:
+        atomic_write_json(path, hist)
 
     def closest(target, tolerance_h):
         best = min(hist, key=lambda h: abs((parse_time(h["time"]) - target).total_seconds()))
@@ -712,11 +1446,14 @@ def main():
     print(f"Jendela: {iso(START)} s/d {iso(NOW)}")
 
     provinces = load_provinces()
+    if not provinces:
+        raise RuntimeError("Batas provinsi kosong; build dibatalkan")
     # Batas kabupaten/kota bersifat opsional: tanpa ADM2 kartu kabupaten/kota
     # kosong, tetapi statistik lain tetap jalan.
     regencies = _opsional("Batas kabupaten/kota", load_regencies)
 
     print("1. Changeset ...")
+    # Provinsi dan changeset adalah inti: kegagalan keduanya membatalkan build.
     raw_cs = fetch_changesets()
     candidate_ids = {cs["id"] for cs in raw_cs}
     changesets = assign_provinces(raw_cs, provinces, regencies)
@@ -727,23 +1464,37 @@ def main():
     users = fetch_users(uids)
 
     print("3. Diff per jam ...")
-    summaries = load_hour_summaries(candidate_ids)
+    candidate_union = _load_candidate_union()
+    _save_candidate_union(candidate_union, candidate_ids)
+    summaries = load_hour_summaries(candidate_ids | set(candidate_union))
 
     actions = {a: Counter() for a in ("create", "modify", "delete")}
-    cs_actions = defaultdict(Counter)   # per changeset: create/modify/delete
+    cs_actions = defaultdict(Counter)   # per changeset: create/modify/delete dalam jendela
     tags = Counter()
-    start_s = iso(START)
+    hours = [0] * 24
+    start_min = iso(START)[:16]
+    end_min = iso(NOW)[:16]
+    covered_ids = set()
+    apply_failures = []
     for summ in summaries:
+        if not isinstance(summ, dict):
+            continue
         for cs_id, s in summ.items():
-            cid = int(cs_id)
+            try:
+                cid = int(cs_id)
+            except (ValueError, TypeError):
+                continue
             if cid not in id_cs:
                 continue
-            if s.get("last") and s["last"] < start_s:
-                continue
-            for a in actions:
-                actions[a].update(s[a])
-                cs_actions[cid][a] += sum(s[a].values())
-            tags.update(s["tags"])
+            covered_ids.add(cid)
+            try:
+                _apply_summary_entry(s, start_min, end_min, actions, cs_actions[cid], tags, hours)
+            except Exception as e:  # noqa: BLE001 - satu entri korup dicatat, agregasi lain lanjut
+                apply_failures.append(cs_id)
+                print(f"  ! Entri ringkasan changeset {cs_id} gagal diterapkan: {e}", file=sys.stderr)
+    if apply_failures:
+        raise RuntimeError(f"Gagal menerapkan entri ringkasan untuk changeset: {apply_failures}")
+    changesets_without_diff = sum(1 for cs in changesets if cs.get("id") not in covered_ids)
 
     print("4. Osmose ...")
     osmose = _opsional("Osmose", fetch_osmose)
@@ -759,14 +1510,26 @@ def main():
 
     # --- agregasi ---------------------------------------------------------
     cutoff = NOW - timedelta(days=NEW_MAPPER_DAYS)
-    new_uids = {uid for uid, u in users.items()
-                if u.get("account_created") and parse_time(u["account_created"]) >= cutoff}
+    new_uids = set()
+    for uid, u in users.items():
+        if not isinstance(u, dict):
+            continue
+        created_raw = u.get("account_created")
+        if not created_raw:
+            continue
+        try:
+            created_dt = parse_time(created_raw)
+        except (ValueError, TypeError):
+            print(f"  ! account_created malformed untuk uid {uid} dilewati: {created_raw!r}", file=sys.stderr)
+            continue
+        if created_dt >= cutoff:
+            new_uids.add(uid)
 
-    per_user = defaultdict(lambda: {"changes": 0, "changesets": 0, "provinces": Counter()})
+    per_user = defaultdict(lambda: {"changes": 0, "changesets": 0, "provinces": Counter(),
+                                    "name": None, "uid": None})
     per_prov = defaultdict(lambda: {"changes": 0, "changesets": 0, "users": set()})
     per_reg = defaultdict(lambda: {"changes": 0, "changesets": 0, "users": set(), "provinces": Counter()})
     discussions, hashtags, editors = [], Counter(), Counter()
-    hours = [0] * 24
     points, flagged = [], []
     no_comment = 0
     teams = load_organised_teams()
@@ -775,27 +1538,42 @@ def main():
     for cs in changesets:
         name = cs.get("user", "?")
         uid = cs.get("uid")
-        n = cs.get("changes_count", 0)
+        # Perubahan dari diff bila changeset tercakup ringkasan jam; bila tidak
+        # tercakup, fallback ke changes_count changeset untuk hitungan per-user/
+        # provinsi/points. Team share tetap memakai diff_n saja (konsisten
+        # dengan total_changes berbasis diff).
+        acts = cs_actions.get(cs["id"], Counter())
+        diff_n = sum(acts.values())
+        covered = cs["id"] in covered_ids
+        n = diff_n if covered else (cs.get("changes_count") or 0)
+        user_key = uid if uid is not None else name
         t = cs.get("tags") or {}
-        comment = (t.get("comment") or "").strip()
+        if not isinstance(t, dict):
+            t = {}
+        comment = (t.get("comment") or "").strip() if isinstance(t.get("comment"), str) else ""
 
-        u = per_user[name]
+        u = per_user[user_key]
         u["changes"] += n
         u["changesets"] += 1
         u["uid"] = uid
+        user_record = users.get(uid) if uid is not None else None
+        if isinstance(user_record, dict) and user_record.get("name"):
+            u["name"] = user_record["name"]
+        else:
+            u["name"] = name
         u["provinces"][cs["province"]] += n
 
         p = per_prov[cs["province"]]
         p["changes"] += n
         p["changesets"] += 1
-        p["users"].add(name)
+        p["users"].add(user_key)
 
         reg = cs.get("regency")
         if reg:
             r = per_reg[reg]
             r["changes"] += n
             r["changesets"] += 1
-            r["users"].add(name)
+            r["users"].add(user_key)
             r["provinces"][cs["province"]] += n
 
         if cs.get("comments_count", 0) > 0:
@@ -810,9 +1588,6 @@ def main():
 
         editors[(t.get("created_by") or "?").split(" ")[0].split("/")[0]] += 1
 
-        if cs.get("created_at"):
-            hours[parse_time(cs["created_at"]).astimezone(WIB).hour] += n
-
         lon = (cs["min_lon"] + cs["max_lon"]) / 2
         lat = (cs["min_lat"] + cs["max_lat"]) / 2
         points.append([round(lat, 4), round(lon, 4), n, cs["id"], name])
@@ -820,45 +1595,52 @@ def main():
         # changeset yang perlu dicek
         if len(comment) < 3:
             no_comment += 1
-        acts = cs_actions.get(cs["id"], Counter())
         reasons = []
         if acts["delete"] >= 500:
             reasons.append(f"menghapus {acts['delete']} objek")
-        elif acts["delete"] >= 100 and acts["delete"] > 0.5 * max(1, sum(acts.values())):
+        elif acts["delete"] >= 100 and acts["delete"] > 0.5 * max(1, diff_n):
             reasons.append(f"sebagian besar penghapusan ({acts['delete']} objek)")
-        if uid in new_uids and n >= 500:
-            reasons.append(f"akun baru dengan {n} perubahan")
+        if covered and uid in new_uids and diff_n >= 500:
+            reasons.append(f"akun baru dengan {diff_n} perubahan")
         if reasons:
             flagged.append({"id": cs["id"], "user": name, "province": cs["province"],
-                            "changes": n, "reasons": reasons,
+                            "changes": diff_n if covered else n, "reasons": reasons,
                             "comment": comment[:120] or "(tanpa komentar)"})
 
-        team = teams.get(name.lower())
+        team = teams.get(name.lower()) if isinstance(name, str) else None
         if team:
             ts = team_stats[team]
-            ts["changes"] += n
+            ts["changes"] += diff_n
             ts["changesets"] += 1
-            ts["users"].add(name)
+            ts["users"].add(user_key)
 
     new_mappers = []
     for uid in new_uids:
         u = users[uid]
-        pu = per_user.get(u["name"], {})
+        pu = per_user.get(uid, {})
         new_mappers.append({
-            "name": u["name"],
-            "account_created": u["account_created"],
-            "changesets_total": u["changesets_total"],
+            "name": pu.get("name") or u.get("name") or str(uid),
+            "account_created": u.get("account_created"),
+            "changesets_total": u.get("changesets_total"),
             "changes_24h": pu.get("changes", 0),
             "province": pu["provinces"].most_common(1)[0][0] if pu.get("provinces") else None,
         })
 
-    top_users = sorted(({"user": k, "changes": v["changes"], "changesets": v["changesets"],
-                         "uid": v.get("uid")} for k, v in per_user.items()),
+    def _top_user_row(k, v):
+        display = v.get("name") or (k if isinstance(k, str) else str(k))
+        return {"user": display, "changes": v["changes"], "changesets": v["changesets"],
+                "uid": v.get("uid")}
+
+    top_users = sorted((_top_user_row(k, v) for k, v in per_user.items()),
                        key=lambda r: -r["changes"])[:10]
     new_names = {m["name"] for m in new_mappers}
     for r in top_users:
-        r["new_mapper"] = r["user"] in new_names
-        r["changesets_total"] = users.get(r["uid"], {}).get("changesets_total")
+        if r.get("uid") is not None:
+            r["new_mapper"] = r["uid"] in new_uids
+        else:
+            r["new_mapper"] = r["user"] in new_names
+        record = users.get(r["uid"]) if r.get("uid") is not None else None
+        r["changesets_total"] = record.get("changesets_total") if isinstance(record, dict) else None
 
     top_prov = sorted(({"province": k, "changes": v["changes"], "changesets": v["changesets"],
                         "users": len(v["users"])} for k, v in per_prov.items()),
@@ -870,12 +1652,14 @@ def main():
                         "users": len(v["users"])} for k, v in per_reg.items()),
                       key=lambda r: -r["changes"])[:10]
 
-    total_changes = sum(cs.get("changes_count", 0) for cs in changesets)
     action_out = {a: {"total": sum(c.values()), "node": c.get("node", 0),
                       "way": c.get("way", 0), "relation": c.get("relation", 0)}
                   for a, c in actions.items()}
+    # Total perubahan adalah jumlah aksi diff dalam jendela yang sama, agar konsisten
+    # dengan rincian dibuat/diubah/dihapus dan dengan tren (bukan changes_count seumur)
+    total_changes = sum(v["total"] for v in action_out.values())
 
-    trend = update_history({
+    history_summary = {
         "time": iso(NOW),
         "contributors": len(per_user),
         "changesets": len(changesets),
@@ -884,7 +1668,8 @@ def main():
         "modify": action_out["modify"]["total"],
         "delete": action_out["delete"]["total"],
         "new_mappers": len(new_mappers),
-    })
+    }
+    trend = update_history(history_summary, persist=False)
 
     points.sort(key=lambda r: -r[2])
 
@@ -892,7 +1677,8 @@ def main():
         "generated_at": iso(NOW),
         "window": {"start": iso(START), "end": iso(NOW)},
         "summary": {"changesets": len(changesets), "contributors": len(per_user),
-                    "changes": total_changes},
+                    "changes": total_changes,
+                    "changesets_without_diff": changesets_without_diff},
         "trend": trend,
         "top_contributors": top_users,
         "top_tags": [{"tag": k, "count": v} for k, v in tags.most_common(15)],
@@ -931,8 +1717,18 @@ def main():
         "forum": forum,
     }
 
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, indent=1)
+    # Gerbang publikasi: validasi di memori dulu; inti yang gagal sudah naik
+    # sebagai exception sebelum titik ini, jadi tidak ada tulis parsial.
+    try:
+        from check_output import validasi as _validasi_out
+        _pelanggaran = _validasi_out(out)
+        if _pelanggaran:
+            raise RuntimeError(f"Validasi output gagal: {_pelanggaran}")
+    except ImportError:
+        print("  ! check_output.validasi tidak tersedia; melewati gerbang in-memory", file=sys.stderr)
+
+    update_history(history_summary, persist=True)
+    atomic_write_json(out_path, out, ensure_ascii=False, indent=1)
     print(f"Selesai -> {out_path}")
 
 
