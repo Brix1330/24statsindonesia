@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""
+Uji statis aksesibilitas (Section 508 / WCAG 2.0 AA) untuk site/.
+
+Jalankan: python -B -m unittest discover -s tests -v
+Hanya membaca site/index.html, site/styles.css, site/app.js — tanpa
+jaringan, tanpa browser. Kontras dihitung dengan rumus luminansi relatif
+WCAG (sRGB). Rantai var(--x) pada token :root diselesaikan rekursif,
+dan color-mix(... 12%, transparent) dikompositkan di atas putih
+(bg permukaan kartu).
+"""
+
+import re
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+INDEX_HTML = ROOT / "site" / "index.html"
+STYLES_CSS = ROOT / "site" / "styles.css"
+APP_JS = ROOT / "site" / "app.js"
+
+
+# ---------------------------------------------------------------------------
+# Pengumpulan HTML statis
+# ---------------------------------------------------------------------------
+
+
+class _Collector(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.html_attrs = {}
+        self.metas = []
+        self.ids = {}  # id -> attrs dict
+        self.headings = []  # level int, urutan dokumen
+        self.buttons = []  # {"attrs": dict, "text": str}
+        self.lucide_icons = []  # attrs dict
+        self.images = []  # attrs dict
+        self.anchors = []  # attrs dict
+        self._open_button = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "html":
+            self.html_attrs = a
+        elif tag == "meta":
+            self.metas.append(a)
+        if "id" in a:
+            self.ids[a["id"]] = a
+        if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            self.headings.append(int(tag[1]))
+        elif tag == "button":
+            self._open_button = {"attrs": a, "text": []}
+        elif tag == "i" and "data-lucide" in a:
+            self.lucide_icons.append(a)
+        elif tag == "img":
+            self.images.append(a)
+        if tag == "a":
+            self.anchors.append(a)
+
+    def handle_data(self, data):
+        if self._open_button is not None:
+            self._open_button["text"].append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "button" and self._open_button is not None:
+            self._open_button["text"] = "".join(self._open_button["text"]).strip()
+            self.buttons.append(self._open_button)
+            self._open_button = None
+
+
+def _parse_index():
+    c = _Collector()
+    c.feed(INDEX_HTML.read_text(encoding="utf-8"))
+    return c
+
+
+# ---------------------------------------------------------------------------
+# Token CSS + luminansi WCAG
+# ---------------------------------------------------------------------------
+
+_TOKEN_RE = re.compile(r"(--[\w-]+)\s*:\s*([^;]+);")
+_HEX_RE = re.compile(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b")
+_Var_RE = re.compile(r"var\(\s*(--[\w-]+)\s*\)")
+_MIX_RE = re.compile(
+    r"color-mix\(\s*in\s+srgb\s*,\s*(#[0-9a-fA-F]{6}|var\(\s*--[\w-]+\s*\))"
+    r"\s+(\d+(?:\.\d+)?)%,\s*transparent\s*\)"
+)
+
+
+def _parse_tokens(css):
+    root = re.search(r":root\s*\{(.*?)\n\}", css, re.DOTALL)
+    assert root, "blok :root tidak ditemukan"
+    return {m.group(1): m.group(2).strip() for m in _TOKEN_RE.finditer(root.group(1))}
+
+
+def _resolve(tokens, value, _depth=0):
+    """Selesaikan var(--x) (rekursif) dan color-mix(<hex> N%, transparent)
+    di atas putih menjadi hex #rrggbb. Nilai lain dikembalikan apa adanya."""
+    assert _depth < 10, f"rantai var() terlalu dalam: {value!r}"
+    value = value.strip()
+    m = _Var_RE.fullmatch(value)
+    if m:
+        return _resolve(tokens, tokens[m.group(1)], _depth + 1)
+    m = _MIX_RE.fullmatch(value)
+    if m:
+        fg = m.group(1)
+        if fg.startswith("var"):
+            fg = _resolve(tokens, fg, _depth + 1)
+        alpha = float(m.group(2)) / 100.0
+        rgb = [int(fg[i : i + 2], 16) for i in (1, 3, 5)]
+        mixed = [round(alpha * c + (1 - alpha) * 255) for c in rgb]
+        return "#" + "".join(f"{c:02x}" for c in mixed)
+    if _HEX_RE.fullmatch(value):
+        h = value.lower()
+        if len(h) == 4:
+            h = "#" + "".join(c * 2 for c in h[1:])
+        return h
+    return value
+
+
+def _luminance(hex_color):
+    h = hex_color.lstrip("#")
+    rgb = [int(h[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+
+    def lin(c):
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (lin(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contrast(fg_hex, bg_hex):
+    l1, l2 = sorted((_luminance(fg_hex), _luminance(bg_hex)), reverse=True)
+    return (l1 + 0.05) / (l2 + 0.05)
+
+
+# ---------------------------------------------------------------------------
+# Kontrak HTML statis
+# ---------------------------------------------------------------------------
+
+
+class TestStaticHtmlContract(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = _parse_index()
+
+    def test_html_lang_id(self):
+        self.assertEqual(self.doc.html_attrs.get("lang"), "id")
+
+    def test_viewport_present_and_unrestricted(self):
+        viewport = [m for m in self.doc.metas if m.get("name") == "viewport"]
+        self.assertTrue(viewport, "meta viewport wajib ada")
+        content = viewport[0].get("content", "").lower()
+        self.assertNotIn("maximum-scale", content)
+        self.assertNotIn("user-scalable=no", content)
+        self.assertNotIn("user-scalable=0", content)
+
+    def test_skip_link_resolves_to_focusable_main(self):
+        skip = [a for a in self.doc.anchors if "skip-link" in a.get("class", "")]
+        self.assertTrue(skip, "tautan lewati (skip-link) wajib ada")
+        href = skip[0].get("href", "")
+        self.assertTrue(href.startswith("#") and len(href) > 1, href)
+        target = href[1:]
+        self.assertIn(target, self.doc.ids)
+        self.assertEqual(self.doc.ids[target].get("tabindex"), "-1")
+
+    def test_aria_references_resolve(self):
+        for el_id, attrs in self.doc.ids.items():
+            for attr in ("aria-labelledby", "aria-controls"):
+                if attr in attrs:
+                    for ref in attrs[attr].split():
+                        self.assertIn(
+                            ref,
+                            self.doc.ids,
+                            f"{attr}={ref!r} pada #{el_id} tidak menunjuk id yang ada",
+                        )
+
+    def test_heading_order_no_skip(self):
+        levels = self.doc.headings
+        self.assertTrue(levels, "halaman wajib punya heading")
+        self.assertEqual(levels[0], 1, "heading pertama harus h1")
+        for prev, cur in zip(levels, levels[1:]):
+            self.assertLessEqual(
+                cur - prev, 1, f"lompatan heading h{prev} -> h{cur}"
+            )
+
+    def test_every_button_named(self):
+        self.assertTrue(self.doc.buttons, "halaman wajib punya tombol")
+        for b in self.doc.buttons:
+            named = bool(b["text"]) or bool(b["attrs"].get("aria-label", "").strip())
+            self.assertTrue(
+                named, f"tombol tanpa nama teks/aria-label: {b['attrs']}"
+            )
+
+    def test_lucide_icons_hidden_from_at(self):
+        self.assertTrue(self.doc.lucide_icons)
+        for attrs in self.doc.lucide_icons:
+            self.assertEqual(
+                attrs.get("aria-hidden"),
+                "true",
+                f"ikon dekoratif wajib aria-hidden=true: {attrs}",
+            )
+
+    def test_every_image_has_alt(self):
+        for attrs in self.doc.images:
+            self.assertIn("alt", attrs, f"<img> tanpa alt: {attrs}")
+
+    def test_map_is_labelled_group_with_text_alternative_list(self):
+        self.assertIn("map", self.doc.ids)
+        map_attrs = self.doc.ids["map"]
+        self.assertEqual(map_attrs.get("role"), "group")
+        self.assertTrue(map_attrs.get("aria-label", "").strip())
+        self.assertIn("map-list", self.doc.ids)
+
+
+# ---------------------------------------------------------------------------
+# Kontras token CSS (pasangan nyata menurut aturan di styles.css)
+# ---------------------------------------------------------------------------
+
+
+class TestCssTokensContrast(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.css = STYLES_CSS.read_text(encoding="utf-8")
+        cls.tokens = _parse_tokens(cls.css)
+
+    def color_of(self, token):
+        value = _resolve(self.tokens, self.tokens[token])
+        self.assertTrue(
+            _HEX_RE.fullmatch(value), f"{token} tidak terselesaikan ke hex: {value!r}"
+        )
+        return value
+
+    def assertContrast(self, fg_token, bg_token, minimum):
+        fg, bg = self.color_of(fg_token), self.color_of(bg_token)
+        ratio = _contrast(fg, bg)
+        self.assertGreaterEqual(
+            ratio,
+            minimum,
+            f"{fg_token} ({fg}) di atas {bg_token} ({bg}) = {ratio:.2f}:1 "
+            f"< {minimum}:1 (WCAG AA)",
+        )
+        return ratio
+
+    # -- Teks normal kecil (>= 4.5:1) — pasangan aturan yang sebenarnya --
+
+    def test_body_text_on_surface(self):
+        self.assertContrast("--color-text", "--color-surface", 4.5)
+
+    def test_muted_text_on_white(self):
+        # .meta, .kpi small, .hint-panel, .rank, footer, .empty, dst.
+        self.assertContrast("--color-text-muted", "--color-white", 4.5)
+
+    def test_muted_text_on_ink100(self):
+        # Interaksi hover .hint-btn:hover (surface-raised) dan .tag dasar.
+        self.assertContrast("--color-text-muted", "--color-surface-raised", 4.5)
+
+    def test_muted_text_on_ink50(self):
+        # .banner memakai --ink-50 sebagai latar.
+        self.assertContrast("--color-text-muted", "--ink-50", 4.5)
+
+    def test_primary_deep_small_text_on_white(self):
+        # .kpi .d.up, .label a:hover(+code), .tag.success (di atas success-muted,
+        # diuji terpisah), footer a, skip-link, code.
+        self.assertContrast("--color-primary-deep", "--color-white", 4.5)
+
+    def test_primary_deep_on_success_muted(self):
+        self.assertContrast("--color-primary-deep", "--color-success-muted", 4.5)
+
+    def test_warning_text_on_white(self):
+        # .kpi .d.down di atas permukaan putih kartu.
+        self.assertContrast("--color-warning-text", "--color-white", 4.5)
+
+    def test_warning_text_on_warning_container(self):
+        # .tag.warn / .tag.lvl-* di atas --color-warning-container.
+        self.assertContrast(
+            "--color-warning-text", "--color-warning-container", 4.5
+        )
+
+    def test_error_text_on_white(self):
+        self.assertContrast("--color-error", "--color-white", 4.5)
+
+    def test_error_text_on_error_muted(self):
+        # .tag.lvl-major di atas --color-error-muted.
+        self.assertContrast("--color-error", "--color-error-muted", 4.5)
+
+    # -- Teks besar / non-teks (>= 3:1) --
+
+    def test_brand_on_white_large_text_only(self):
+        # h1 span (display clamp 32-44px, bold) — teks besar WCAG.
+        self.assertContrast("--color-primary", "--color-white", 3.0)
+
+    def test_brand_unchanged(self):
+        # Kontrak merek AGENTS.md: token brand tidak diubah demi kontras;
+        # yang diganti adalah aturan teks-kecilnya.
+        self.assertEqual(self.tokens["--color-brand"].strip(), "#418639")
+
+    def test_warning_nontext_on_white(self):
+        # --color-warning kini hanya latar batang .act-change (non-teks).
+        self.assertContrast("--color-warning", "--color-white", 3.0)
+
+    # -- Kait aturan: nilai token benar-benar dipakai pada aturan sasaran --
+
+    def _rule_body(self, selector):
+        pat = re.escape(selector) + r"\s*\{([^}]*)\}"
+        m = re.search(pat, self.css)
+        assert m, f"aturan {selector} tidak ditemukan"
+        return m.group(1)
+
+    def test_small_text_rules_use_deep_and_warning_text_tokens(self):
+        up = self._rule_body(".kpi .d.up")
+        self.assertIn("color: var(--color-primary-deep)", up)
+        down = self._rule_body(".kpi .d.down")
+        self.assertIn("color: var(--color-warning-text)", down)
+        hover = self._rule_body(".label a:hover")
+        self.assertIn("color: var(--color-primary-deep)", hover)
+        hover_code = self._rule_body(".label a:hover code")
+        self.assertIn("color: var(--color-primary-deep)", hover_code)
+
+    def test_warning_tag_rule_uses_warning_text(self):
+        m = re.search(
+            r"\.tag\.warn,\s*\.tag\.lvl-minor,\s*\.tag\.lvl-normal,"
+            r"\s*\.tag\.lvl-moderate\s*\{([^}]*)\}",
+            self.css,
+        )
+        assert m, "aturan .tag.warn/.lvl-* tidak ditemukan"
+        self.assertIn("background: var(--color-warning-container)", m.group(1))
+        self.assertIn("color: var(--color-warning-text)", m.group(1))
+
+    def test_reduced_motion_present(self):
+        self.assertIn("@media (prefers-reduced-motion: reduce)", self.css)
+
+    def test_focus_visible_outline_present(self):
+        m = re.search(r"\*:focus-visible\s*\{([^}]*)\}", self.css)
+        assert m, ":focus-visible wajib mendefinisikan outline"
+        self.assertIn("outline:", m.group(1))
+
+
+# ---------------------------------------------------------------------------
+# Pola aksesibilitas pada sumber app.js
+# ---------------------------------------------------------------------------
+
+
+class TestAppJsA11yPatterns(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.js = APP_JS.read_text(encoding="utf-8")
+
+    def test_escape_closes_hint_and_refocuses_button(self):
+        self.assertRegex(
+            self.js,
+            r'keydown[\s\S]*?e\.key\s*===\s*["\']Escape["\'][\s\S]*?'
+            r"setOpen\(false\)[\s\S]*?btn\.focus\(\)",
+        )
+
+    def test_load_more_refocuses_after_rerender(self):
+        # Klik muat-lebih: tombol lama diganti render ulang, fokus dipulihkan.
+        self.assertRegex(
+            self.js,
+            r'querySelector\(["\']\.load-more-btn["\']\)'
+            r"\s*\??\.focus\(\s*\{\s*preventScroll:\s*true\s*\}\s*\)",
+        )
+        # Jalur resize (applyLoadMoreFit) juga memulihkan fokus.
+        self.assertRegex(
+            self.js,
+            r'querySelector\(["\']\.load-more-btn["\']\)\?\.focus\(',
+        )
+
+    def test_esc_escapes_five_special_chars(self):
+        self.assertRegex(self.js, r"const esc = \(s\) =>")
+        self.assertRegex(self.js, r"/\[&<>\"'\]/g")
+        for entity in ("&amp;", "&lt;", "&gt;", "&quot;", "&#39;"):
+            with self.subTest(entity=entity):
+                self.assertIn(entity, self.js)
+
+    def test_safe_url_requires_https(self):
+        self.assertRegex(
+            self.js,
+            r"const safeUrl = \(u\) =>\s*typeof u === [\"']string[\"'] "
+            r"&& u\.trim\(\)\.startsWith\([\"']https://[\"']\)",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
