@@ -61,7 +61,7 @@ jobs:
         env:
           MONTH_INPUT: ${{ inputs.month }}
         run: |
-          python3 - <<'PY'
+          uv run python -B - <<'PY'
           import os, sys
           from datetime import datetime, timedelta, timezone
           sys.path.insert(0, "src")
@@ -103,7 +103,7 @@ jobs:
 
       - name: Validasi PNG 1080x1080
         run: |
-          python3 - <<'PY'
+          uv run python -B - <<'PY'
           import struct, sys
           path = "monthly-out/top3-mapper-${{ steps.meta.outputs.month_id }}.png"
           with open(path, "rb") as f:
