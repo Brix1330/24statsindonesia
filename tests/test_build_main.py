@@ -23,16 +23,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-# Import modul produksi dari scripts/ tanpa memasang paket apa pun.
+# Import modul produksi dari paket osmstatsindonesia (repo root pada sys.path
+# saat dijalankan lewat `python -m unittest discover`).
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "scripts"
-TESTS = ROOT / "tests"
-for _p in (str(SCRIPTS), str(TESTS)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
 
-import build_stats as bs  # noqa: E402
-import check_output as co  # noqa: E402
+import osmstatsindonesia.build_stats as bs  # noqa: E402
+import osmstatsindonesia.check_output as co  # noqa: E402
 
 try:
     import test_regression as _tr

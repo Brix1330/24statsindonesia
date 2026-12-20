@@ -32,22 +32,22 @@ Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis
 
 ## Cara kerja
 
-1. GitHub Actions menjalankan `scripts/build_stats.py` setiap jam (menit ke-23 UTC; Python 3.14, hanya pustaka standar).
+1. GitHub Actions menjalankan `uv run build-stats` setiap jam (menit ke-23 UTC; Python 3.14, hanya pustaka standar).
 2. Skrip itu mengambil changeset yang menyentuh kotak Indonesia dari OSM API, replikasi diff per jam untuk tag dan jumlah created/modified/deleted, profil pengguna, Osmose, forum Discourse, Notes, Tasking Manager, daftar edit terorganisir, lalu menulis hasilnya ke `site/data.json`.
-3. `scripts/seo_render.py` menstempel `{{SITE_URL}}` di `site/index.html`, `site/robots.txt`, dan `site/sitemap.xml` (termasuk menyegarkan `<lastmod>` sitemap dari `generated_at`), serta mengisi token Google Search Console ke `<meta name="google-site-verification">` bila variable `GOOGLE_SITE_VERIFICATION` diisi (bila kosong, baris meta dihapus). Placeholder tetap disimpan di repo; hasil stempel hanya hidup di artefak Pages.
+3. `uv run seo-render` menstempel `{{SITE_URL}}` di `site/index.html`, `site/robots.txt`, dan `site/sitemap.xml` (termasuk menyegarkan `<lastmod>` sitemap dari `generated_at`), serta mengisi token Google Search Console ke `<meta name="google-site-verification">` bila variable `GOOGLE_SITE_VERIFICATION` diisi (bila kosong, baris meta dihapus). Placeholder tetap disimpan di repo; hasil stempel hanya hidup di artefak Pages.
 4. Folder `site/` diunggah sebagai artefak GitHub Pages. Sisi browser, `site/index.html` adalah kerangka halaman, sedangkan `site/app.js` (dengan `site/styles.css`) yang mengambil `data.json` dan menggambar peta, grafik, dan tabel. Jika `data.json` tidak tersedia, halaman memakai `site/sample.data.json` sebagai cadangan, dan `?sample=1` selalu memaksa data contoh (dengan banner "data contoh").
 
 Folder `cache/` (disimpan dengan actions/cache di CI) berisi ringkasan diff per jam, batas provinsi (`provinces.geojson`) dan kabupaten/kota (`regencies.geojson`, ±11 MB, diunduh sekali), snapshot Osmose, dan riwayat tren: supaya tiap jam hanya memproses satu file diff baru. Build berhenti jika lebih dari 20% chunk data pengguna gagal diambil, agar data parsial tidak terbit diam-diam.
 
 ## Menjalankan lokal
 
-Syarat: Python 3.14+ (hanya pustaka standar yang dipakai, tidak perlu `pip install`).
+Syarat: [uv](https://docs.astral.sh/uv/) (>= 0.14) dan Python 3.14+. Hanya pustaka standar yang dipakai, tidak perlu `pip install` manual — `uv sync --locked` memasang semua dev dependensi (ruff) dan menginstal paket lokal secara editable.
 
 ### Windows: `run-local.bat`
 
 1. Double-click **`run-local.bat`** (atau jalankan dari Command Prompt / PowerShell).
-2. **Menu interaktif** akan muncul (Enter = default):
-   - `[1]` Data asli terbaru: unduh & proses dari OSM ke `site\data.json` (~15–30 menit pertama kali, setelah itu jauh lebih cepat karena cache dipakai ulang)
+2. Skrip memeriksa `uv` tersedia, menjalankan `uv sync --locked`, lalu menampilkan **menu interaktif** (Enter = default):
+   - `[1]` Data asli terbaru: unduh & proses dari OSM ke `site\data.json` via `uv run build-stats` (~15–30 menit pertama kali, setelah itu jauh lebih cepat karena cache dipakai ulang)
    - `[2]` Data asli yang sudah ada: gunakan `site\data.json` tanpa unduh (default jika file ada)
    - `[3]` Data contoh: gunakan `site\sample.data.json`, buka halaman dengan `?sample=1`
    - `[0]` Keluar
@@ -58,8 +58,13 @@ Syarat: Python 3.14+ (hanya pustaka standar yang dipakai, tidak perlu `pip insta
 ### Lintas platform
 
 ```bash
-python scripts/build_stats.py            # bangun data asli -> site/data.json (opsional, proses pertama ~15-30 menit)
-python -m http.server 8000 --bind 127.0.0.1 --directory site
+uv sync --locked                      # pasang dev deps + paket lokal (editable)
+uv run build-stats                    # bangun data asli -> site/data.json (opsional, proses pertama ~15-30 menit)
+uv run seo-render                     # stempel SEO URL (hanya artefak Pages)
+uv run check-output site/data.json    # validasi data.json
+uv run monthly-top3 --month 2026-12   # agregasi Top 3 Mapper -> monthly-out/
+uv run telegram-summary               # ringkasan Telegram (jika secret diisi)
+uv run python -m http.server 8000 --bind 127.0.0.1 --directory site
 ```
 
 Buka `http://127.0.0.1:8000/`: atau `http://127.0.0.1:8000/?sample=1` untuk memakai data contoh tanpa build. `site/sample.data.json` adalah data contoh untuk melihat tampilan; `site/data.json` adalah output build yang dibuat ulang oleh workflow di CI.
@@ -80,8 +85,8 @@ Buka `http://127.0.0.1:8000/`: atau `http://127.0.0.1:8000/?sample=1` untuk mema
 | Secret `TELEGRAM_BOT_TOKEN` | Token bot dari @BotFather (opsional; kosong = ringkasan Telegram dilewati). |
 | Secret `TELEGRAM_CHAT_ID` | `@namachannel` (channel publik) atau ID angka grup, misalnya `-1001234567890`. |
 | Variable `SITE_URL` | Opsional, untuk domain khusus. Kosong = otomatis `https://<owner>.github.io/<repo>/`. |
-| Variable `GOOGLE_SITE_VERIFICATION` | Opsional, token `<meta name="google-site-verification">` dari Google Search Console (Settings → Secrets and variables → Actions → Variables, bukan Secrets — token ini memang tampil publik di HTML). Kosong = tag tidak diterbitkan. Isi dengan token milik Anda sendiri per fork; jangan menaruh token situs lain. Lokal: set env ini sebelum menjalankan `scripts/seo_render.py`. |
-| Konstanta di `scripts/build_stats.py` | `NEW_MAPPER_DAYS` (bawaan 30) dan `MAX_CHANGESET_SPAN_DEG` (bawaan 5). |
+| Variable `GOOGLE_SITE_VERIFICATION` | Opsional, token `<meta name="google-site-verification">` dari Google Search Console (Settings → Secrets and variables → Actions → Variables, bukan Secrets — token ini memang tampil publik di HTML). Kosong = tag tidak diterbitkan. Isi dengan token milik Anda sendiri per fork; jangan menaruh token situs lain. Lokal: set env ini sebelum menjalankan `uv run seo-render`. |
+| Konstanta di `src/osmstatsindonesia/build_stats.py` | `NEW_MAPPER_DAYS` (bawaan 30) dan `MAX_CHANGESET_SPAN_DEG` (bawaan 5). |
 
 Ringkasan Telegram dikirim sekali sehari sekitar pukul 07.23 WIB (run terjadwal pukul 00.23 UTC); pesan diberi label ringkasan otomatis. Untuk mencoba langsung, buka tab Actions, pilih **Run workflow**, centang **Kirim ringkasan ke Telegram sekarang**. Token tidak pernah tertulis di kode.
 
@@ -105,10 +110,14 @@ Halaman juga responsif di ponsel:
 .github/workflows/update.yml   # jadwal tiap jam, build, SEO stamp, deploy Pages, Telegram
 .github/workflows/monthly-top3.yml # rilis Top 3 Mapper bulanan (tanggal 1, 12.23 WIB)
 config/organised_editing.json  # daftar tim edit terorganisir
-scripts/build_stats.py         # pengambil & pengolah semua data -> site/data.json (+ potret harian bulanan)
-scripts/monthly_top3.py        # agregasi Top 3 Mapper -> top3.html, notes.md, top3.json
-scripts/seo_render.py          # stempel SITE_URL & verifikasi Google ke index/robots/sitemap (hanya di artefak Pages)
-scripts/telegram_summary.py    # ringkasan harian Telegram (opsional)
+src/osmstatsindonesia/__init__.py  # paket lokal: ROOT + semua modul entri
+src/osmstatsindonesia/build_stats.py  # pengambil & pengolah semua data -> site/data.json (+ potret harian bulanan)
+src/osmstatsindonesia/monthly_top3.py  # agregasi Top 3 Mapper -> top3.html, notes.md, top3.json
+src/osmstatsindonesia/seo_render.py  # stempel SITE_URL & verifikasi Google ke index/robots/sitemap (hanya di artefak Pages)
+src/osmstatsindonesia/telegram_summary.py  # ringkasan harian Telegram (opsional)
+src/osmstatsindonesia/check_output.py  # validasi JSON hasil build
+pyproject.toml                # konfigurasi paket & 5 console script (hatchling + uv)
+.python-version               # Python 3.14
 assets/top3-template.html      # template poster 1080x1080 (token {{...}} diisi monthly_top3.py)
 assets/top3-map-bg.jpg         # peta latar poster (opacity rendah)
 site/index.html                # kerangka halaman
@@ -116,6 +125,7 @@ site/app.js                    # fetch data.json (fallback sample) & render UI/p
 site/styles.css                # gaya halaman
 site/sample.data.json          # data contoh untuk pratinjau lokal
 run-local.bat                  # launcher server lokal Windows
+run-top3.bat                   # launcher Top 3 Mapper lokal Windows
 cache/                         # ringkasan diff, batas provinsi, snapshot Osmose, riwayat tren
 ```
 

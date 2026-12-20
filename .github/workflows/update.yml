@@ -29,13 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.14"
 
+      - name: Install deps + editable package
+        run: uv sync --locked
+
       - name: Cek sintaks
         run: |
-          python -m py_compile scripts/build_stats.py scripts/seo_render.py scripts/telegram_summary.py scripts/check_output.py scripts/monthly_top3.py
+          uv run python -m py_compile src/osmstatsindonesia/build_stats.py src/osmstatsindonesia/seo_render.py src/osmstatsindonesia/telegram_summary.py src/osmstatsindonesia/check_output.py src/osmstatsindonesia/monthly_top3.py
           node --check site/app.js
 
       # Lint + cek tipe hanya alat dev (runtime tetap stdlib saja, AGENTS.md).
@@ -43,14 +46,13 @@ jobs:
       # tanpa anotasi; paket npm 1.1.414 terverifikasi 0 error di repo ini.
       - name: Lint Ruff + cek tipe Pyright
         run: |
-          pip install --quiet ruff==0.16.3
-          ruff check .
-          ruff format --check .
+          uv run ruff check .
+          uv run ruff format --check .
           npx -y pyright@1.1.414
 
       # Uji regresi lokal (stdlib saja) sebelum build diabaikan-di-CI
       - name: Uji regresi
-        run: python -B -m unittest discover -s tests -v
+        run: uv run python -B -m unittest discover -s tests -v
 
       # Uji JS memakai node:test bawaan (tanpa dependensi)
       - name: Uji JS
@@ -66,10 +68,10 @@ jobs:
       - name: Build data.json
         env:
           OSM_USER_AGENT: "24hoursosmstatsindonesia/1.0 (+https://github.com/${{ github.repository }})"
-        run: python scripts/build_stats.py
+        run: uv run build-stats --out site/data.json
 
       - name: Validasi data.json
-        run: python scripts/check_output.py site/data.json
+        run: uv run check-output site/data.json
 
       # SITE_URL kosong = otomatis https://<owner>.github.io/<repo>/
       # GOOGLE_SITE_VERIFICATION kosong = tag verifikasi tidak diterbitkan
@@ -77,7 +79,7 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
-        run: python scripts/seo_render.py
+        run: uv run seo-render
 
       - name: Save cache
         if: success()
@@ -128,6 +130,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         if: env.TELEGRAM_BOT_TOKEN != ''
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: env.TELEGRAM_BOT_TOKEN != ''
+        with:
+          python-version: "3.14"
+      - name: Install deps + editable package
+        if: env.TELEGRAM_BOT_TOKEN != ''
+        run: uv sync --locked
       - uses: actions/download-artifact@v8
         if: env.TELEGRAM_BOT_TOKEN != ''
         with:
@@ -135,4 +144,4 @@ jobs:
           path: site
       - name: Kirim ringkasan
         if: env.TELEGRAM_BOT_TOKEN != ''
-        run: python3 scripts/telegram_summary.py
+        run: uv run telegram-summary

@@ -17,7 +17,7 @@ import re
 import sys
 from datetime import UTC, datetime, timedelta
 
-# Kunci atas persis seperti dict `out` di scripts/build_stats.py.
+# Kunci atas persis seperti dict `out` di src/osmstatsindonesia/build_stats.py.
 # ("sample" tidak ada di sana - hanya di sample.data.json - jadi bukan wajib.)
 KUNCI_WAJIB = (
     "generated_at",
@@ -512,7 +512,9 @@ def validasi(data):
     return pelanggaran
 
 
-def main(argv):
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
     if len(argv) > 2:
         print("pemakaian: check_output.py [path-data.json]", file=sys.stderr)
         return 1
@@ -542,4 +544,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(main())

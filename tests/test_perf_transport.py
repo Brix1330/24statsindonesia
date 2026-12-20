@@ -17,29 +17,19 @@ import http.client
 import io
 import json
 import math
-import sys
 import time
 import unittest
 import urllib.error
 import urllib.request
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from unittest import mock
 
-# Import modul produksi dari scripts/ tanpa memasang paket apa pun.
-
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-import build_stats as bs  # noqa: E402
-import check_output as co  # noqa: E402
-
-from tests.test_regression import (  # noqa: E402
+# Import modul produksi dari paket osmstatsindonesia (repo root pada sys.path
+# saat dijalankan lewat `python -m unittest discover`).
+import osmstatsindonesia.build_stats as bs
+import osmstatsindonesia.check_output as co
+from tests.test_regression import (
     _freeze_sleep,
     _FrozenBuildStats,
     _gz,

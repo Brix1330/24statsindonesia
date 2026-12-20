@@ -26,15 +26,13 @@ from datetime import datetime as _dt
 from pathlib import Path
 from unittest import mock
 
-# Import modul produksi dari scripts/ tanpa memasang paket apa pun.
+# Import modul produksi dari paket osmstatsindonesia (repo root pada sys.path
+# saat dijalankan lewat `python -m unittest discover`).
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
 
-import build_stats as bs  # noqa: E402
-import check_output as co  # noqa: E402
-import telegram_summary as tg  # noqa: E402
+import osmstatsindonesia.build_stats as bs  # noqa: E402
+import osmstatsindonesia.check_output as co  # noqa: E402
+import osmstatsindonesia.telegram_summary as tg  # noqa: E402
 
 
 def _quiet(fn, *args, **kwargs):

@@ -26,7 +26,8 @@ import re
 import sys
 from datetime import UTC, datetime, timedelta, timezone
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from osmstatsindonesia import ROOT
+
 MONTHLY_DIR = os.path.join(ROOT, "cache", "monthly")
 TEMPLATE = os.path.join(ROOT, "assets", "top3-template.html")
 BG_ASSET = os.path.join(ROOT, "assets", "top3-map-bg.jpg")

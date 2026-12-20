@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "osmstatsindonesia"
+version = "1.0.0"
+description = "Dashboard aktivitas OpenStreetMap Indonesia dalam 24 jam terakhir"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+build-stats = "osmstatsindonesia.build_stats:main"
+check-output = "osmstatsindonesia.check_output:main"
+monthly-top3 = "osmstatsindonesia.monthly_top3:main"
+seo-render = "osmstatsindonesia.seo_render:main"
+telegram-summary = "osmstatsindonesia.telegram_summary:main"
+
+[dependency-groups]
+dev = ["ruff"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/osmstatsindonesia"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py314"
+
+[tool.ruff.lint]
+# E/F/W = pycodestyle bawaan, UP = pyupgrade, I = isort, B = bugbear, BLE = blind except
+# (ditekan lewat noqa per-baris agar alasan per-site tetap tertulis), RUF100 = noqa tak terpakai.
+select = ["E", "F", "W", "UP", "I", "B", "BLE", "RUF100"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Suite uji memakai assert, fixture panjang, dan impor terlambat setelah sys.path shim.
+"tests/**" = ["BLE001", "S101", "S112"]

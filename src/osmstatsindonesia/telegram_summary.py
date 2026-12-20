@@ -20,7 +20,8 @@ import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from osmstatsindonesia import ROOT
+
 DATA = os.path.join(ROOT, "site", "data.json")
 
 

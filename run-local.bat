@@ -5,7 +5,7 @@ setlocal EnableDelayedExpansion
 :: 24hoursosmstatsindonesia - Jalankan server lokal (Windows)
 :: ============================================================
 :: Skrip ini:
-::   [1/4] Memeriksa Python (>= 3.14)
+::   [1/4] Memeriksa uv (>= 0.14) dan Python (>= 3.14)
 ::   [2/4] Pilih data (menu interaktif, default: 2 jika data.json ada, else 1)
 ::   [3/4] Bangun data (hanya pilihan 1: unduh & proses dari OSM ke site\data.json)
 ::         Pertama kali ~15-30 menit (cache dibangun). Berikutnya jauh lebih cepat.
@@ -39,45 +39,64 @@ if "%~1"=="--server-only" set "SERVE_ONLY=1"
 if not defined PORT set "PORT=8000"
 
 :: ============================================================
-:: [1/4] Cek Python
+:: [1/4] Cek uv dan Python
 :: ============================================================
 echo.
-echo [1/4] Memeriksa Python ...
+echo [1/4] Memeriksa uv dan Python ...
 
-set "PYTHON="
-:: Prefer py launcher
-py -3 -c "import sys; print(sys.version)" >nul 2>&1
-if errorlevel 1 (
-    where python >nul 2>&1
-    if errorlevel 1 (
-        echo.
-        echo ERROR: Python tidak ditemukan.
-        echo.
-        echo Silakan install Python 3.14+ dari https://www.python.org/downloads/
-        echo Penting: centang "Add Python to PATH" saat instalasi.
-        echo.
-        pause
-        exit /b 1
-    ) else (
-        set "PYTHON=python"
-    )
-) else (
-    set "PYTHON=py -3"
-)
-
-:: Verify version >= 3.14
-!PYTHON! -c "import sys; sys.exit(0 if sys.version_info >= (3,14) else 1)" >nul 2>&1
+:: Cek uv tersedia
+where uv >nul 2>&1
 if errorlevel 1 (
     echo.
-    echo ERROR: Python 3.14+ diperlukan. Versi terdeteksi:
-    !PYTHON! --version
+    echo ERROR: uv tidak ditemukan di PATH.
+    echo.
+    echo Silakan install uv dari https://docs.astral.sh/uv/getting-started/installation/
+    echo atau jalankan: powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
     echo.
     pause
     exit /b 1
 )
+echo OK: uv ditemukan
+uv --version
 
-echo OK: !PYTHON! --version
-!PYTHON! --version
+:: Cek Python via uv
+uv python list 2>&1 | findstr /i "3.14" >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo Peringatan: Python 3.14 belum terdaftar di uv. Mencoba sistem PATH ...
+    set "PYTHON="
+    py -3 -c "import sys; print(sys.version)" >nul 2>&1
+    if errorlevel 1 (
+        where python >nul 2>&1
+        if errorlevel 1 (
+            echo.
+            echo ERROR: Python 3.14+ tidak ditemukan.
+            echo.
+            echo Silakan install Python 3.14+ dari https://www.python.org/downloads/
+            echo Penting: centang "Add Python to PATH" saat instalasi.
+            echo.
+            pause
+            exit /b 1
+        ) else (
+            set "PYTHON=python"
+        )
+    ) else (
+        set "PYTHON=py -3"
+    )
+)
+
+:: Sync deps + editable install via uv
+echo.
+echo [1/4b] Sync dependensi dan paket lokal via uv ...
+uv sync --locked >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo ERROR: gagal menjalankan 'uv sync --locked'.
+    echo.
+    pause
+    exit /b 1
+)
+echo OK: .venv siap
 
 :: ============================================================
 :: [2/4] Pilih data (menu interaktif) - lewati jika mode serve
@@ -156,7 +175,7 @@ echo   - Data contoh ^(site\sample.data.json^) TIDAK akan ditimpa.
 echo   - Data asli hanya ditulis di site\data.json ^(di-gitignore^).
 echo.
 
-!PYTHON! -u scripts\build_stats.py --out site\data.json
+uv run build-stats --out site\data.json
 set "BUILD_EXIT=!ERRORLEVEL!"
 if !BUILD_EXIT! neq 0 (
     echo.
@@ -217,7 +236,7 @@ pause
 exit /b 1
 
 :PORT_BEBAS
-start "24statsindonesia server" /min cmd /c "!PYTHON! -u -m http.server !PORT! --bind 127.0.0.1 --directory site"
+start "24statsindonesia server" /min cmd /c "uv run python -u -m http.server !PORT! --bind 127.0.0.1 --directory site"
 
 :: Tunggu sampai server benar-benar mendengarkan, maks 20 detik.
 powershell -NoProfile -Command "$batas=(Get-Date).AddSeconds(20); while ((Get-Date) -lt $batas) { if (Test-NetConnection -ComputerName 127.0.0.1 -Port !PORT! -WarningAction SilentlyContinue -InformationLevel Quiet) { exit 0 }; Start-Sleep -Milliseconds 500 }; exit 1"

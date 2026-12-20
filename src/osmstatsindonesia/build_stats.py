@@ -39,8 +39,8 @@ from typing import Any
 # ---------------------------------------------------------------------------
 # Pengaturan
 # ---------------------------------------------------------------------------
+from osmstatsindonesia import ROOT
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, "cache")
 HOURS_DIR = os.path.join(CACHE, "hours")
 DEFAULT_OUT = os.path.join(ROOT, "site", "data.json")
@@ -2325,7 +2325,7 @@ def main():
     # Gerbang publikasi: validasi di memori dulu; inti yang gagal sudah naik
     # sebagai exception sebelum titik ini, jadi tidak ada tulis parsial.
     try:
-        from check_output import validasi as _validasi_out
+        from osmstatsindonesia.check_output import validasi as _validasi_out
 
         _pelanggaran = _validasi_out(out)
         if _pelanggaran:

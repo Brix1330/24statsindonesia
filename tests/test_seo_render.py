@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Uji untuk stempel SEO (scripts/seo_render.py): regresi injeksi escape.
+Uji untuk stempel SEO (src/osmstatsindonesia/seo_render.py): regresi injeksi escape.
 
 Fokus: nilai SITE_URL/GITHUB_REPOSITORY/token verifikasi/generated_at tidak
 boleh menembus konteks HTML, JSON-LD, XML, atau robots.txt, dan urutan
@@ -16,7 +16,6 @@ import io
 import json
 import os
 import re
-import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -24,13 +23,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-# Import modul produksi dari scripts/ tanpa memasang paket apa pun.
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-import seo_render as sr  # noqa: E402
+# Import modul produksi dari paket osmstatsindonesia (repo root pada sys.path
+# saat dijalankan lewat `python -m unittest discover`).
+import osmstatsindonesia.seo_render as sr
 
 # Miniatur site/index.html dari target stempel script yang nyata.
 INDEX_HTML = """<!doctype html>

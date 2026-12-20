@@ -35,7 +35,8 @@ import sys
 from datetime import UTC, datetime
 from xml.sax.saxutils import escape as xml_escape
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from osmstatsindonesia import ROOT
+
 SITE = os.path.join(ROOT, "site")
 
 

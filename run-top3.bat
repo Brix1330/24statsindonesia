@@ -5,11 +5,11 @@ setlocal EnableDelayedExpansion
 :: 24jam OSM Indonesia - Top 3 Mapper bulanan (Windows)
 :: ============================================================
 :: Skrip ini:
-::   [1/4] Memeriksa Python (>= 3.14)
+::   [1/4] Memeriksa uv (>= 0.14) dan Python (>= 3.14)
 ::   [2/4] Pilih bulan target (Enter = bulan WIB sebelumnya)
 ::         Ketik "demo" untuk bulan contoh sintetis (31 hari palsu,
 ::         aman untuk melihat tampilan tanpa data asli)
-::   [3/4] Agregasi scripts\monthly_top3.py -> monthly-out\
+::   [3/4] Agregasi uv run monthly-top3 -> monthly-out\
 ::   [4/4] Render PNG 1080x1080 dengan Chrome headless,
 ::         lalu buka gambar hasilnya
 :: Output di-gitignore (folder monthly-out\).
@@ -28,43 +28,64 @@ echo Mulai:  %DATE% %TIME%
 echo ------------------------------------------------------------
 
 :: ============================================================
-:: [1/4] Cek Python
+:: [1/4] Cek uv dan Python
 :: ============================================================
 echo.
-echo [1/4] Memeriksa Python ...
+echo [1/4] Memeriksa uv dan Python ...
 
-set "PYTHON="
-py -3 -c "import sys; print(sys.version)" >nul 2>&1
-if errorlevel 1 (
-    where python >nul 2>&1
-    if errorlevel 1 (
-        echo.
-        echo ERROR: Python tidak ditemukan.
-        echo.
-        echo Silakan install Python 3.14+ dari https://www.python.org/downloads/
-        echo Penting: centang "Add Python to PATH" saat instalasi.
-        echo.
-        pause
-        exit /b 1
-    ) else (
-        set "PYTHON=python"
-    )
-) else (
-    set "PYTHON=py -3"
-)
-
-!PYTHON! -c "import sys; sys.exit(0 if sys.version_info >= (3,14) else 1)" >nul 2>&1
+:: Cek uv tersedia
+where uv >nul 2>&1
 if errorlevel 1 (
     echo.
-    echo ERROR: Python 3.14+ diperlukan. Versi terdeteksi:
-    !PYTHON! --version
+    echo ERROR: uv tidak ditemukan di PATH.
+    echo.
+    echo Silakan install uv dari https://docs.astral.sh/uv/getting-started/installation/
+    echo atau jalankan: powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
     echo.
     pause
     exit /b 1
 )
+echo OK: uv ditemukan
+uv --version
 
-echo OK: !PYTHON! --version
-!PYTHON! --version
+:: Cek Python via uv
+uv python list 2>&1 | findstr /i "3.14" >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo Peringatan: Python 3.14 belum terdaftar di uv. Mencoba sistem PATH ...
+    set "PYTHON="
+    py -3 -c "import sys; print(sys.version)" >nul 2>&1
+    if errorlevel 1 (
+        where python >nul 2>&1
+        if errorlevel 1 (
+            echo.
+            echo ERROR: Python 3.14+ tidak ditemukan.
+            echo.
+            echo Silakan install Python 3.14+ dari https://www.python.org/downloads/
+            echo Penting: centang "Add Python to PATH" saat instalasi.
+            echo.
+            pause
+            exit /b 1
+        ) else (
+            set "PYTHON=python"
+        )
+    ) else (
+        set "PYTHON=py -3"
+    )
+)
+
+:: Sync deps + editable install via uv
+echo.
+echo [1/4b] Sync dependensi dan paket lokal via uv ...
+uv sync --locked >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo ERROR: gagal menjalankan 'uv sync --locked'.
+    echo.
+    pause
+    exit /b 1
+)
+echo OK: .venv siap
 
 :: ============================================================
 :: [2/4] Pilih bulan target
@@ -97,7 +118,7 @@ goto :AGGREGATE_STEP
 :DEMO_STEP
 echo.
 echo Mode demo: membuat 31 potret harian sintetis di %TEMP%\top3-demo\snaps ...
-!PYTHON! -c "import json,os; d=os.path.join(os.environ['TEMP'],'top3-demo','snaps'); os.makedirs(d,exist_ok=True); u={'101':{'name':'MapperSatu','uid':101,'changes':2800,'changesets':4,'added':2100},'102':{'name':'MapperDua','uid':102,'changes':1800,'changesets':3,'added':1300},'103':{'name':'MapperTiga','uid':103,'changes':1100,'changesets':2,'added':800},'104':{'name':'MapperEmpat','uid':104,'changes':500,'changesets':1,'added':300}}; [json.dump({'date':f'2026-12-{day:02d}','users':u}, open(os.path.join(d,f'2026-12-{day:02d}.json'),'w')) for day in range(1,32)]; print('demo snaps:', len(os.listdir(d)))"
+uv run python -c "import json,os; d=os.path.join(os.environ['TEMP'],'top3-demo','snaps'); os.makedirs(d,exist_ok=True); u={'101':{'name':'MapperSatu','uid':101,'changes':2800,'changesets':4,'added':2100},'102':{'name':'MapperDua','uid':102,'changes':1800,'changesets':3,'added':1300},'103':{'name':'MapperTiga','uid':103,'changes':1100,'changesets':2,'added':800},'104':{'name':'MapperEmpat','uid':104,'changes':500,'changesets':1,'added':300}}; [json.dump({'date':f'2026-12-{day:02d}','users':u}, open(os.path.join(d,f'2026-12-{day:02d}.json'),'w')) for day in range(1,32)]; print('demo snaps:', len(os.listdir(d)))"
 if errorlevel 1 (
     echo.
     echo ERROR: gagal membuat data demo.
@@ -113,7 +134,7 @@ set "MONTH_FLAG=--month 2026-12 --monthly-dir=%TEMP%\top3-demo\snaps"
 echo.
 echo [3/4] Mengagregasi potret bulanan ...
 
-!PYTHON! -u scripts\monthly_top3.py %MONTH_FLAG% --out-dir monthly-out
+uv run monthly-top3 %MONTH_FLAG% --out-dir monthly-out
 set "AGG_EXIT=!ERRORLEVEL!"
 if !AGG_EXIT! neq 0 (
     echo.

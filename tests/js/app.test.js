@@ -356,7 +356,7 @@ test("loadMoreFitCount: kasus normal dan clamp ke total", () => {
 // --- P2: kontrak sample.data.json ---------------------------------------------
 
 test("kontrak: kunci normalizeData(sample) ⊆ KUNCI_WAJIB ∪ {sample} dan semua wajib hadir", () => {
-  // Cermin scripts/check_output.py:22-28 (KUNCI_WAJIB). Uji terdahulu hanya
+  // Cermin src/osmstatsindonesia/check_output.py:22-28 (KUNCI_WAJIB). Uji terdahulu hanya
   // membandingkan daftar dengan dirinya sendiri (tautologi); kini kunci nyata
   // hasil normalizeData atas sample.data.json dibandingkan satu per satu.
   // Perbarui daftar ini bersamaan bila KUNCI_WAJIB Python berubah.

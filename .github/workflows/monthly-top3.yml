@@ -33,16 +33,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.14"
 
+      - name: Install deps + editable package
+        run: uv sync --locked
+
       - name: Cek sintaks
-        run: python -m py_compile scripts/build_stats.py scripts/monthly_top3.py
+        run: uv run python -m py_compile src/osmstatsindonesia/build_stats.py src/osmstatsindonesia/monthly_top3.py
 
       # Rilis publik digerbang seluruh suite Python, bukan hanya test bulanan.
       - name: Uji unit agregasi bulanan
-        run: python -B -m unittest discover -s tests -v
+        run: uv run python -B -m unittest discover -s tests -v
 
       # Hanya restore: potret harian hidup di cache yang sama dengan build
       # per jam; jangan save di sini agar entri jam tidak terusik.
@@ -61,8 +64,8 @@ jobs:
           python3 - <<'PY'
           import os, sys
           from datetime import datetime, timedelta, timezone
-          sys.path.insert(0, "scripts")
-          from monthly_top3 import MONTH_NAMES_ID, parse_month_id, previous_month_id
+          sys.path.insert(0, "src")
+          from osmstatsindonesia.monthly_top3 import MONTH_NAMES_ID, parse_month_id, previous_month_id
           raw = os.environ.get("MONTH_INPUT", "").strip()
           if raw:
               year, month = parse_month_id(raw)
@@ -81,7 +84,7 @@ jobs:
 
       - name: Agregasi + isi template
         run: |
-          python3 scripts/monthly_top3.py \
+          uv run monthly-top3 \
             --month "${{ steps.meta.outputs.month_id }}" \
             --out-dir monthly-out
 

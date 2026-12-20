@@ -1,15 +1,14 @@
 import json
 import os
-import sys
 import tempfile
 import unittest
 import unittest.mock
 from datetime import datetime, timedelta, timezone
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
-
-import build_stats
-import monthly_top3
+# Import modul produksi dari paket osmstatsindonesia (repo root pada sys.path
+# saat dijalankan lewat `python -m unittest discover`).
+import osmstatsindonesia.build_stats as build_stats
+import osmstatsindonesia.monthly_top3 as monthly_top3
 
 WIB = timezone(timedelta(hours=7))
 

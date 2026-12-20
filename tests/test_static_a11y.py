@@ -436,6 +436,7 @@ class TestCssTokensContrast(unittest.TestCase):
         hours = self._rule_body("html.page-enter .hours i")
         self.assertIn("page-enter-grow-y", hours)
         self.assertIn("transform-origin: bottom center", hours)
+
         # Jam: celah tidak seragam atas 24 batang, selesai ≤300ms.
         def delay_ms(selector: str) -> int:
             m = re.search(r"animation-delay:\s*(\d+)ms", self._rule_body(selector))
@@ -467,7 +468,9 @@ class TestCssTokensContrast(unittest.TestCase):
         delay = self._rule_body("html.page-enter .kpi:nth-child(2)")
         self.assertIn("animation-delay: 64ms", delay)
         # Stagger tidak seragam: celah mengecil mengikuti urutan indeks.
-        kpi_delays = [delay_ms(f"html.page-enter .kpi:nth-child({i})") for i in range(1, 9)]
+        kpi_delays = [
+            delay_ms(f"html.page-enter .kpi:nth-child({i})") for i in range(1, 9)
+        ]
         gaps = [b - a for a, b in zip(kpi_delays, kpi_delays[1:], strict=False)]
         self.assertEqual(kpi_delays, [36, 64, 88, 108, 126, 142, 156, 168])
         self.assertTrue(all(g > 0 for g in gaps), gaps)
