@@ -96,7 +96,9 @@
             "changesets": 20,
             "uid": 310000101,
             "new_mapper": false,
-            "changesets_total": 850
+            "changesets_total": 850,
+            "is_admin": false,
+            "is_mod": false
         },
         {
             "user": "user_2",
@@ -104,7 +106,9 @@
             "changesets": 19,
             "uid": 310000102,
             "new_mapper": false,
-            "changesets_total": 720
+            "changesets_total": 720,
+            "is_admin": true,
+            "is_mod": false
         },
         {
             "user": "user_3",
@@ -112,7 +116,9 @@
             "changesets": 18,
             "uid": 310000103,
             "new_mapper": false,
-            "changesets_total": 640
+            "changesets_total": 640,
+            "is_admin": false,
+            "is_mod": false
         },
         {
             "user": "user_4",
@@ -120,7 +126,9 @@
             "changesets": 17,
             "uid": 310000104,
             "new_mapper": true,
-            "changesets_total": 21
+            "changesets_total": 21,
+            "is_admin": false,
+            "is_mod": false
         },
         {
             "user": "user_5",
@@ -128,7 +136,9 @@
             "changesets": 16,
             "uid": 310000105,
             "new_mapper": false,
-            "changesets_total": 510
+            "changesets_total": 510,
+            "is_admin": false,
+            "is_mod": true
         },
         {
             "user": "user_6",
@@ -136,7 +146,9 @@
             "changesets": 15,
             "uid": 310000106,
             "new_mapper": false,
-            "changesets_total": 430
+            "changesets_total": 430,
+            "is_admin": false,
+            "is_mod": false
         },
         {
             "user": "user_7",
@@ -144,7 +156,9 @@
             "changesets": 14,
             "uid": 310000107,
             "new_mapper": false,
-            "changesets_total": 380
+            "changesets_total": 380,
+            "is_admin": false,
+            "is_mod": false
         },
         {
             "user": "user_8",
@@ -152,7 +166,9 @@
             "changesets": 13,
             "uid": 310000108,
             "new_mapper": true,
-            "changesets_total": 16
+            "changesets_total": 16,
+            "is_admin": false,
+            "is_mod": false
         },
         {
             "user": "user_9",
@@ -160,7 +176,9 @@
             "changesets": 12,
             "uid": 310000109,
             "new_mapper": false,
-            "changesets_total": 290
+            "changesets_total": 290,
+            "is_admin": false,
+            "is_mod": false
         },
         {
             "user": "user_10",
@@ -168,7 +186,9 @@
             "changesets": 11,
             "uid": 310000110,
             "new_mapper": false,
-            "changesets_total": 210
+            "changesets_total": 210,
+            "is_admin": false,
+            "is_mod": false
         }
     ],
     "top_adders": [

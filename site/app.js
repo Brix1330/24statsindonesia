@@ -916,7 +916,7 @@ if (typeof document !== "undefined") {
         const userName = esc(r.user);
         return rankedRow({
           rank: i + 1,
-        label: `${extLink(osmUser(r.user), userName, { title: r.user })}${r.new_mapper ? tag("baru") : ""}`,
+        label: `${extLink(osmUser(r.user), userName, { title: r.user })}${r.new_mapper ? tag("baru") : ""}${r.is_admin ? tag("admin") : ""}${r.is_mod ? tag("mod") : ""}`,
           title: r.user,
         value: `${fmt(r.changes)} <small>· ${r.changesets} cs</small>`,
           width: (r.changes / topContributorsMax) * 100,

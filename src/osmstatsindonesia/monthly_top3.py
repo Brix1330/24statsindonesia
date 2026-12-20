@@ -27,6 +27,10 @@ import sys
 from datetime import UTC, datetime, timedelta, timezone
 
 from osmstatsindonesia import ROOT
+from osmstatsindonesia.build_stats import ADMIN_USERS, MOD_USERS
+
+# Pengguna yang dikecualikan dari penghargaan Top 3 Mapper bulanan.
+EXCLUDED_USERS = ADMIN_USERS | MOD_USERS
 
 MONTHLY_DIR = os.path.join(ROOT, "cache", "monthly")
 TEMPLATE = os.path.join(ROOT, "assets", "top3-template.html")
@@ -173,9 +177,13 @@ def aggregate(snapshots):
 
 
 def rank_top3(totals):
-    """Peringkat: total perubahan menang, lalu changeset, lalu nama (a-z)."""
+    """Peringkat: total perubahan menang, lalu changeset, lalu nama (a-z).
+
+    Pengguna dalam EXCLUDED_USERS dikecualikan dari hasil ranking.
+    """
+    filtered = [r for r in totals.values() if r["name"] not in EXCLUDED_USERS]
     rows = sorted(
-        totals.values(),
+        filtered,
         key=lambda r: (-r["changes"], -r["changesets"], r["name"].lower()),
     )
     return rows[:3]

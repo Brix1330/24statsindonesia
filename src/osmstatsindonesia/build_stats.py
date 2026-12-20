@@ -69,6 +69,59 @@ MAX_CHANGESET_SPAN_DEG = 5.0
 # Akun yang dibuat dalam N hari terakhir dihitung sebagai "new mapper".
 NEW_MAPPER_DAYS = 30
 
+# Akun dengan status admin yang ditandai di daftar kontributor teratas.
+ADMIN_USERS = {
+    "Deanna Earley",
+    "Dorothea",
+    "EdLoach",
+    "Firefishy",
+    "Gnonthgol",
+    "Harry Wood",
+    "Lyx",
+    "Mateusz Konieczny",
+    "Minh Nguyen",
+    "Pigsonthewing",
+    "Reneman",
+    "SomeoneElse",
+    "Steve",
+    "Tigerfell",
+    "ToeBee",
+    "TomH",
+    "Uboot",
+    "Wynndale",
+    "Yurik",
+}
+
+# Akun moderator yang ditandai di daftar kontributor teratas.
+MOD_USERS = {
+    "Anton Khorev",
+    "clairedelune",
+    "edvac",
+    "ElliottPlack",
+    "Fizzie-DWG",
+    "GeoMechain",
+    "Glassman",
+    "jeslop",
+    "kmpoppe",
+    "marczoutendijk",
+    "mavl",
+    "OSMF Data Working Group",
+    "OSMF Redaction Account",
+    "pnorman",
+    "Polarbear-repair",
+    "Redaction Account Bugfix",
+    "richlv",
+    "RicoElectrico",
+    "_sev",
+    "skquinn",
+    "Stereo",
+    "Supaplex",
+    "Taya_S",
+    "trigpoint",
+    "woodpeck",
+    "woodpeck_repair",
+}
+
 # Untuk tag kunci ini kita simpan juga nilainya (highway=residential, dst).
 VALUE_KEYS = {
     "highway",
@@ -487,7 +540,7 @@ def fetch_changesets(fetch_start=None):
             else:
                 url = (
                     f"{OSM_API}/changesets.json?bbox={bbox_s}&open=true"
-                    f"&from=2000-01-01T00:00:00Z&to={iso(cur)}&limit=100"
+                    f"&from={iso(START)},{iso(cur)}&limit=100"
                 )
             payload = get_json(url)
             if not isinstance(payload, dict):
@@ -504,6 +557,11 @@ def fetch_changesets(fetch_start=None):
             if not stuck:
                 oldest = oldest_created(batch)
                 stuck = oldest is None or (cur is not None and oldest >= cur)
+            if not closed and oldest is not None and oldest < START:
+                # API mengurutkan changeset terbuka terbaru dulu; bila yang
+                # paling lama sudah di luar jendela 24 jam, sisa halaman
+                # juga di luar. Hentikan paging untuk hemat panggilan API.
+                return
             if stuck:
                 if depth >= 5:
                     raise RuntimeError(
@@ -2045,14 +2103,14 @@ def main():
                 pass
         name = cs.get("user", "?")
         uid = cs.get("uid")
-        # Perubahan dari diff bila changeset tercakup ringkasan jam; bila tidak
-        # tercakup, fallback ke changes_count changeset untuk hitungan per-user/
-        # provinsi/points. Team share tetap memakai diff_n saja (konsisten
-        # dengan total_changes berbasis diff).
+        # Perubahan hanya dari diff (jendela 24 jam); changeset tak tercakup
+        # ringkasan jam menyumbang 0 ke hitungan per-user/provinsi/kabupaten/
+        # points agar semua total menyusudir ke summary.changes. Team share
+        # tetap memakai diff_n saja (konsisten dengan total_changes berbasis diff).
         acts = cs_actions.get(cs["id"], Counter())
         diff_n = sum(acts.values())
         covered = cs["id"] in covered_ids
-        n = diff_n if covered else (cs.get("changes_count") or 0)
+        n = diff_n if covered else 0
         user_key = uid if uid is not None else name
         t = cs.get("tags") or {}
         if not isinstance(t, dict):
@@ -2170,6 +2228,7 @@ def main():
             "changes": v["changes"],
             "changesets": v["changesets"],
             "uid": v.get("uid"),
+            "is_admin": False,
         }
 
     def _top_action_row(k, v, field):
@@ -2200,6 +2259,7 @@ def main():
             r["new_mapper"] = r["uid"] in new_uids
         else:
             r["new_mapper"] = r["user"] in new_names
+        r["is_admin"] = r["user"] in ADMIN_USERS
         record = users.get(r["uid"]) if r.get("uid") is not None else None
         r["changesets_total"] = (
             record.get("changesets_total") if isinstance(record, dict) else None

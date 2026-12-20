@@ -787,13 +787,13 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
         self.assertEqual(out["hours_wib"][19], 610)
         self.assertEqual(sum(out["hours_wib"]), 614)
 
-        # fallback changes_count hanya untuk yang tak tercakup:
-        # urutan map_points per n: 103 diff 610, 102 fallback 7, 101 diff 4
+        # changeset tak tercakup diff menyumbang n=0 (bukan changes_count):
+        # urutan map_points per n: 103 diff 610, 101 diff 4, 102 nol
         self.assertEqual(
-            [(p[3], p[2]) for p in out["map_points"]], [(103, 610), (102, 7), (101, 4)]
+            [(p[3], p[2]) for p in out["map_points"]], [(103, 610), (101, 4), (102, 0)]
         )
         self.assertEqual(
-            [c["user"] for c in out["top_contributors"]], ["newbie", "bob", "alice"]
+            [c["user"] for c in out["top_contributors"]], ["newbie", "alice", "bob"]
         )
         self.assertEqual(
             [c["new_mapper"] for c in out["top_contributors"]], [True, False, False]
@@ -811,7 +811,7 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
 
         # provinsi/kabupaten terisi dari assign nyata
         self.assertEqual(out["top_provinces"][0]["province"], "Provinsi Uji")
-        self.assertEqual(out["top_provinces"][0]["changes"], 621)
+        self.assertEqual(out["top_provinces"][0]["changes"], 614)
         self.assertEqual(out["top_regencies"][0]["regency"], "Kab. Cianjur")
         self.assertEqual(out["top_regencies"][0]["changes"], 614)
         self.assertEqual(out["top_tags"], [{"tag": "highway=residential", "count": 2}])
