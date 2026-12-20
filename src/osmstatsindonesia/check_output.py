@@ -514,7 +514,7 @@ def validasi(data):
 
 def main(argv=None):
     if argv is None:
-        argv = sys.argv[1:]
+        argv = sys.argv
     if len(argv) > 2:
         print("pemakaian: check_output.py [path-data.json]", file=sys.stderr)
         return 1
