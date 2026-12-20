@@ -189,7 +189,9 @@ class TestStaticHtmlContract(unittest.TestCase):
     def test_every_button_named(self):
         self.assertTrue(self.doc.buttons, "halaman wajib punya tombol")
         for b in self.doc.buttons:
-            named = bool(b["text"]) or bool((b["attrs"].get("aria-label") or "").strip())
+            named = bool(b["text"]) or bool(
+                (b["attrs"].get("aria-label") or "").strip()
+            )
             self.assertTrue(named, f"tombol tanpa nama teks/aria-label: {b['attrs']}")
 
     def test_lucide_icons_hidden_from_at(self):
@@ -300,9 +302,28 @@ class TestCssTokensContrast(unittest.TestCase):
     # -- Kait aturan: nilai token benar-benar dipakai pada aturan sasaran --
 
     def _rule_body(self, selector):
-        pat = re.escape(selector) + r"\s*\{([^}]*)\}"
-        m = re.search(pat, self.css)
+        # Selector boleh bagian dari daftar koma (rule body berikutnya);
+        # gerbang reduced-motion muncul lebih awal untuk selector yang
+        # sama, jadi untuk cek itu cari instance terakhir.
+        pat = re.escape(selector) + r"(?:\s*\{|,)"
+        matches = list(re.finditer(pat, self.css))
+        assert matches, f"aturan {selector} tidak ditemukan"
+        last = (
+            matches[-1]
+            if ":active" in selector or selector.startswith(".map-toast")
+            else matches[0]
+        )
+        m = re.search(r"\{([^}]*)\}", self.css[last.start() :])
         assert m, f"aturan {selector} tidak ditemukan"
+        return m.group(1)
+
+    def _rule_body_after(self, selector, after):
+        # Aturan awal yang kepalanya di dalam blok @media terpisah jauh:
+        # cari mulai sesudah posisi blok @media hover pada selector-nya.
+        start = self.css.index(after)
+        pat = re.escape(selector) + r"\s*\{([^}]*)\}"
+        m = re.search(pat, self.css[start:])
+        assert m, f"aturan {selector} tidak ditemukan sesudah {after!r}"
         return m.group(1)
 
     def test_small_text_rules_use_deep_and_warning_text_tokens(self):
@@ -310,9 +331,11 @@ class TestCssTokensContrast(unittest.TestCase):
         self.assertIn("color: var(--color-primary-deep)", up)
         down = self._rule_body(".kpi .d.down")
         self.assertIn("color: var(--color-warning-text)", down)
-        hover = self._rule_body(".label a:hover")
+        hover = self._rule_body_after(".label a:hover", "@media (hover: hover)")
         self.assertIn("color: var(--color-primary-deep)", hover)
-        hover_code = self._rule_body(".label a:hover code")
+        hover_code = self._rule_body_after(
+            ".label a:hover code", "@media (hover: hover)"
+        )
         self.assertIn("color: var(--color-primary-deep)", hover_code)
 
     def test_warning_tag_rule_uses_warning_text(self):
@@ -325,8 +348,189 @@ class TestCssTokensContrast(unittest.TestCase):
         self.assertIn("background: var(--color-warning-container)", m.group(1))
         self.assertIn("color: var(--color-warning-text)", m.group(1))
 
-    def test_reduced_motion_present(self):
+    def test_motion_tokens_and_press_feedback(self):
+        self.assertEqual(
+            self.tokens["--ease-out"].strip(), "cubic-bezier(0.23, 1, 0.32, 1)"
+        )
+        self.assertEqual(
+            self.tokens["--ease-in-out"].strip(), "cubic-bezier(0.77, 0, 0.175, 1)"
+        )
+        self.assertEqual(
+            self.tokens["--ease-drawer"].strip(), "cubic-bezier(0.32, 0.72, 0, 1)"
+        )
+        self.assertEqual(self.tokens["--duration-press"].strip(), "160ms")
+        self.assertEqual(self.tokens["--duration-fast"].strip(), "120ms")
+        self.assertEqual(self.tokens["--duration-tooltip"].strip(), "160ms")
+        self.assertEqual(self.tokens["--duration-popover"].strip(), "200ms")
+        self.assertNotIn("--duration-exit", self.tokens)
+        self.assertEqual(self.tokens["--duration-bar"].strip(), "240ms")
+        self.assertEqual(self.tokens["--duration-enter"].strip(), "240ms")
+        btn = self._rule_body(".btn")
+        self.assertIn("transform var(--duration-press) var(--ease-out)", btn)
+        active = self._rule_body(".btn:active")
+        self.assertIn("transform: scale(0.97)", active)
+        hint_btn = self._rule_body(".hint-btn")
+        self.assertIn("transform var(--duration-press) var(--ease-out)", hint_btn)
+        hint_active = self._rule_body(".hint-btn:active")
+        self.assertIn("transform: scale(0.97)", hint_active)
+
+    def test_motion_never_from_scale_zero_or_transition_all(self):
+        self.assertNotIn("scale(0)", self.css)
+        self.assertNotIn("scaleX(0)", self.css)
+        self.assertNotIn("scaleY(0)", self.css)
+        # skala awal animasi masuk harus terlihat (≥0.9), bukan dari nol
+        self.assertIn("scaleX(0.02)", self.css)
+        self.assertIn("scaleY(0.02)", self.css)
+        self.assertIn("scale(0.98)", self.css)
+        self.assertNotIn("transition: all", self.css)
+        # Tanpa will-change permanen untuk transform/opacity.
+        self.assertNotIn("will-change", self.css)
+
+    def test_hover_gated_and_popover_origin_aware(self):
+        for selector in (
+            ".hint-btn:hover",
+            ".label a:hover",
+            ".label a:hover code",
+            ".btn:hover",
+            ".hours i:hover",
+            ".daily-col:hover .act-create",
+            ".daily-col:hover .act-change",
+            ".daily-col:hover .act-delete",
+            "section:has(.hint:hover)",
+        ):
+            # Hover semacam ini hanya sah sesudah gerbang @media hover.
+            self._rule_body_after(selector, "@media (hover: hover)")
+        panel = self._rule_body(".hint-panel")
+        self.assertIn("transform-origin: top right", panel)
+        self.assertIn("scale(0.96)", panel)
+        # Tutup panel/toast lebih cepat dari buka (asimtris exit):
+        # dasar memakai --duration-tooltip 160ms, buka --duration-popover 200ms.
+        self.assertIn("var(--duration-tooltip)", panel)
+        self.assertEqual(self.tokens["--duration-tooltip"].strip(), "160ms")
+        self.assertEqual(self.tokens["--duration-popover"].strip(), "200ms")
+        toast = self._rule_body(".map-toast")
+        self.assertIn("scale(0.96)", toast)
+        self.assertIn("var(--duration-tooltip)", toast)
+        toast_show = self._rule_body(".map-toast.show")
+        self.assertIn("var(--duration-popover)", toast_show)
+        open_panel = self._rule_body(".hint.open .hint-panel")
+        self.assertIn("var(--duration-popover)", open_panel)
+        self.assertIn("var(--ease-out)", open_panel)
+        # Origin tombol hint tidak lagi ditarik sepihak: panel memakai
+        # origin kartunya sendiri (top right), tombol tanpa transform-origin.
+        hint_btn = self._rule_body(".hint-btn")
+        self.assertNotIn("transform-origin", hint_btn)
+        # Teks/tautan memakai kurva warna standar (ease), bukan ease-out.
+        m_anchor = re.search(
+            r"(?m)^a\s*\{\s*color: inherit;\s*transition: color var\(--duration-fast\) ease;",
+            self.css,
+        )
+        self.assertIsNotNone(m_anchor, "transisi warna tautan harus ease standar")
+
+    def test_page_enter_one_shot_and_transform_only(self):
+        self.assertIn("page-enter-rise", self.css)
+        self.assertIn("animation: page-enter-rise", self.css)
+        track = self._rule_body("html.page-enter .track i")
+        self.assertIn("page-enter-grow-x", track)
+        self.assertIn("transform-origin: left center", track)
+        hours = self._rule_body("html.page-enter .hours i")
+        self.assertIn("page-enter-grow-y", hours)
+        self.assertIn("transform-origin: bottom center", hours)
+        # Jam: celah tidak seragam atas 24 batang, selesai ≤300ms.
+        def delay_ms(selector: str) -> int:
+            m = re.search(r"animation-delay:\s*(\d+)ms", self._rule_body(selector))
+            assert m is not None, f"animation-delay tidak ditemukan pada {selector}"
+            return int(m.group(1))
+
+        hours_delays = [
+            delay_ms(f"html.page-enter .hours i:nth-child({i})") for i in range(1, 9)
+        ] + [delay_ms("html.page-enter .hours i:nth-child(n + 9)")]
+        self.assertEqual(hours_delays, [0, 9, 17, 23, 29, 33, 37, 40, 43])
+        self.assertLessEqual(hours_delays[-1] + 240, 300)
+        # Kolom tren tidak ikut naik: satu pintu masuk per wadah — segmen
+        # batangnya yang tumbuh, kolomnya diam.
+        self.assertNotRegex(
+            self.css, r"html\.page-enter \.daily-col\s*\{[^}]*animation"
+        )
+        stack = self._rule_body("html.page-enter .daily-stack i")
+        self.assertIn("page-enter-grow-y", stack)
+        self.assertIn("@keyframes page-enter-rise", self.css)
+        self.assertIn("@keyframes page-enter-grow-x", self.css)
+        self.assertIn("@keyframes page-enter-grow-y", self.css)
+        # Keyframe muatan tidak menganimasikan properti layout/paint berat.
+        keyframes = re.search(
+            r"@keyframes page-enter-rise\s*\{(.*?)\n\}", self.css, re.DOTALL
+        )
+        assert keyframes, "tiga keyframe page-enter harus ada"
+        self.assertNotIn("width", keyframes.group(1))
+        self.assertNotIn("height", keyframes.group(1))
+        delay = self._rule_body("html.page-enter .kpi:nth-child(2)")
+        self.assertIn("animation-delay: 64ms", delay)
+        # Stagger tidak seragam: celah mengecil mengikuti urutan indeks.
+        kpi_delays = [delay_ms(f"html.page-enter .kpi:nth-child({i})") for i in range(1, 9)]
+        gaps = [b - a for a, b in zip(kpi_delays, kpi_delays[1:], strict=False)]
+        self.assertEqual(kpi_delays, [36, 64, 88, 108, 126, 142, 156, 168])
+        self.assertTrue(all(g > 0 for g in gaps), gaps)
+        self.assertTrue(all(a > b for a, b in zip(gaps, gaps[1:], strict=False)), gaps)
+        self.assertLessEqual(kpi_delays[-1] + 240, 420)
+        # Urutan penuh delay baris (langkah menengah ikut dipin, bukan
+        # hanya jangkar): 0,18,34,47,57,66 lalu batas 73.
+        row_steps = {1: 0, 2: 18, 3: 34, 4: 47, 5: 57, 6: 66}
+        for child, ms in row_steps.items():
+            body = self._rule_body(f"html.page-enter #users .row:nth-child({child})")
+            self.assertIn(f"animation-delay: {ms}ms", body, f"baris #{child}")
+        # Wadah berawalan (disc/forum/notes/review) mulai di child ke-2.
+        disc_body = self._rule_body("html.page-enter #disc .row:nth-child(2)")
+        self.assertIn("animation-delay: 0ms", disc_body)
+        delay_row = re.search(
+            r"#users \.row:nth-child\(2\),[\s\S]*?\{\s*animation-delay: 18ms;\s*\}",
+            self.css,
+        )
+        self.assertIsNotNone(delay_row, "stagger baris 18ms tidak ditemukan")
+        delay_cap = re.search(
+            r"#users \.row:nth-child\(n \+ 7\)[\s\S]*?\{\s*animation-delay: 73ms;\s*\}",
+            self.css,
+        )
+        self.assertIsNotNone(delay_cap, "batas stagger baris 73ms tidak ditemukan")
+        # #org (kartu opsional) ikut semua kelompok delay baris.
+        for child in (1, 2, 3, 4, 5, 6):
+            self.assertIn(
+                f"html.page-enter #org .row:nth-child({child})",
+                self.css,
+                f"#org child {child}",
+            )
+        self.assertIn("html.page-enter #org .row:nth-child(n + 7)", self.css)
+        # Baris titik awal 0ms, batang mulai 80ms (menumpang fase awal baris).
+        track = self._rule_body("html.page-enter .track i")
+        self.assertIn("animation-delay: 80ms", track)
+        obj = self._rule_body("html.page-enter .obj-bar i")
+        self.assertIn("animation-delay: 80ms", obj)
+
+    def test_reduced_motion_fades_not_zeroes(self):
         self.assertIn("@media (prefers-reduced-motion: reduce)", self.css)
+        # Gerakan dikurangi, bukan dinolkan: fade opacity tetap ada,
+        # transform dari keyframe normal tidak ikut.
+        block = re.search(
+            r"@media \(prefers-reduced-motion: reduce\)\s*\{(.*?)\n\}",
+            self.css,
+            re.DOTALL,
+        )
+        assert block, "blok reduced-motion tidak ditemukan"
+        body = block.group(1)
+        self.assertIn("animation: page-fade 200ms", body)
+        self.assertNotIn("animation: none", body)
+        self.assertIn("@keyframes page-fade", self.css)
+        fade = re.search(r"@keyframes page-fade\s*\{(.*?)\n  \}", self.css, re.DOTALL)
+        assert fade, "keyframe page-fade tidak ditemukan"
+        self.assertNotIn("transform", fade.group(1))
+        self.assertIn("html.page-enter .kpi", body)
+        self.assertIn("page-fade var(--duration-enter)", body)
+        self.assertIn(".btn:active", body)
+        self.assertIn("transform: none !important", body)
+        self.assertIn(".map-toast", body)
+        self.assertIn("translateX(-50%) !important", body)
+        # Baris berawalan ikut batas stagger (n + 8), bukan hanya jangkar umum.
+        self.assertIn("html.page-enter #disc .row:nth-child(n + 8)", self.css)
 
     def test_focus_visible_outline_present(self):
         m = re.search(r"\*:focus-visible\s*\{([^}]*)\}", self.css)
@@ -370,6 +574,36 @@ class TestAppJsA11yPatterns(unittest.TestCase):
         for entity in ("&amp;", "&lt;", "&gt;", "&quot;", "&#39;"):
             with self.subTest(entity=entity):
                 self.assertIn(entity, self.js)
+
+    def test_page_enter_gate_render_scoped(self):
+        self.assertRegex(
+            self.js,
+            r'classList\.add\(["\']page-enter["\']\)',
+        )
+        self.assertRegex(
+            self.js,
+            r'classList\.remove\(["\']page-enter["\']\)',
+        )
+        self.assertEqual(self.js.count('"page-enter"'), 2)
+        # Gerbang berbasis render, bukan timer buta: kelas dicabut
+        # sesudah render pertama selesai (500ms), langsung saat
+        # muat-lebih diklik, dan saat pengambilan data gagal — supaya
+        # render ulang sesudahnya tidak memutar ulang animasi masuk.
+        self.assertRegex(self.js, r"setTimeout\(dismissPageEnter,\s*500\)")
+        self.assertRegex(
+            self.js,
+            r'btn\.addEventListener\(["\']click["\'][\s\S]*?dismissPageEnter\(\)',
+        )
+        self.assertRegex(
+            self.js,
+            r"\.catch\(\(e\) =>\s*\{\s*dismissPageEnter\(\);",
+        )
+        self.assertRegex(
+            self.js,
+            r"queueLoadMoreFit\(\);[\s\S]*?setTimeout\(dismissPageEnter,\s*500\)",
+        )
+        # Timer lama 1200ms tidak boleh kembali (gerbang berbasis render).
+        self.assertNotIn("1200", self.js)
 
     def test_safe_url_requires_https(self):
         self.assertRegex(

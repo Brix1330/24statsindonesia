@@ -88,7 +88,14 @@
   --weight-bold: 700;
 
   /* === Gerakan === */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-press: 160ms;
+  --duration-tooltip: 160ms;
+  --duration-popover: 200ms;
+  --duration-enter: 240ms;
+  --duration-bar: 240ms;
   --duration-fast: 120ms;
 
   /* === Token Bayangan === */
@@ -128,13 +135,26 @@
   *,
   *::before,
   *::after {
-    animation: none !important;
+    animation: page-fade 200ms var(--ease-out) !important;
     transition-property:
       color, background-color, border-color, opacity !important;
     scroll-behavior: auto !important;
   }
 
-  .btn:active {
+  @keyframes page-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  html.page-enter .kpi,
+  html.page-enter .row,
+  html.page-enter section.group > h2 {
+    animation: page-fade var(--duration-enter) var(--ease-out) both;
+  }
+
+  .btn:active,
+  .hint-btn:active {
     transform: none !important;
   }
 
@@ -142,6 +162,215 @@
   .map-toast.show {
     transform: translateX(-50%) !important;
   }
+}
+
+@keyframes page-enter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes page-enter-grow-x {
+  from {
+    transform: scaleX(0.02);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes page-enter-grow-y {
+  from {
+    transform: scaleY(0.02);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+html.page-enter .kpi,
+html.page-enter .row,
+html.page-enter section.group > h2 {
+  animation: page-enter-rise var(--duration-enter) var(--ease-out) both;
+}
+
+html.page-enter .kpi:nth-child(1) {
+  animation-delay: 36ms;
+}
+html.page-enter .kpi:nth-child(2) {
+  animation-delay: 64ms;
+}
+html.page-enter .kpi:nth-child(3) {
+  animation-delay: 88ms;
+}
+html.page-enter .kpi:nth-child(4) {
+  animation-delay: 108ms;
+}
+html.page-enter .kpi:nth-child(5) {
+  animation-delay: 126ms;
+}
+html.page-enter .kpi:nth-child(6) {
+  animation-delay: 142ms;
+}
+html.page-enter .kpi:nth-child(7) {
+  animation-delay: 156ms;
+}
+html.page-enter .kpi:nth-child(8) {
+  animation-delay: 168ms;
+}
+
+html.page-enter #users .row:nth-child(1),
+html.page-enter #provs .row:nth-child(1),
+html.page-enter #regs .row:nth-child(1),
+html.page-enter #tags .row:nth-child(1),
+html.page-enter #editors .row:nth-child(1),
+html.page-enter #hashtags .row:nth-child(1),
+html.page-enter #newmappers .row:nth-child(1),
+html.page-enter #org .row:nth-child(1),
+html.page-enter #disc .row:nth-child(2),
+html.page-enter #forum .row:nth-child(2),
+html.page-enter #notes .row:nth-child(2),
+html.page-enter #review .row:nth-child(2) {
+  animation-delay: 0ms;
+}
+html.page-enter #users .row:nth-child(2),
+html.page-enter #provs .row:nth-child(2),
+html.page-enter #regs .row:nth-child(2),
+html.page-enter #tags .row:nth-child(2),
+html.page-enter #editors .row:nth-child(2),
+html.page-enter #hashtags .row:nth-child(2),
+html.page-enter #newmappers .row:nth-child(2),
+html.page-enter #org .row:nth-child(2),
+html.page-enter #disc .row:nth-child(3),
+html.page-enter #forum .row:nth-child(3),
+html.page-enter #notes .row:nth-child(3),
+html.page-enter #review .row:nth-child(3) {
+  animation-delay: 18ms;
+}
+html.page-enter #users .row:nth-child(3),
+html.page-enter #provs .row:nth-child(3),
+html.page-enter #regs .row:nth-child(3),
+html.page-enter #tags .row:nth-child(3),
+html.page-enter #editors .row:nth-child(3),
+html.page-enter #hashtags .row:nth-child(3),
+html.page-enter #newmappers .row:nth-child(3),
+html.page-enter #org .row:nth-child(3),
+html.page-enter #disc .row:nth-child(4),
+html.page-enter #forum .row:nth-child(4),
+html.page-enter #notes .row:nth-child(4),
+html.page-enter #review .row:nth-child(4) {
+  animation-delay: 34ms;
+}
+html.page-enter #users .row:nth-child(4),
+html.page-enter #provs .row:nth-child(4),
+html.page-enter #regs .row:nth-child(4),
+html.page-enter #tags .row:nth-child(4),
+html.page-enter #editors .row:nth-child(4),
+html.page-enter #hashtags .row:nth-child(4),
+html.page-enter #newmappers .row:nth-child(4),
+html.page-enter #org .row:nth-child(4),
+html.page-enter #disc .row:nth-child(5),
+html.page-enter #forum .row:nth-child(5),
+html.page-enter #notes .row:nth-child(5),
+html.page-enter #review .row:nth-child(5) {
+  animation-delay: 47ms;
+}
+html.page-enter #users .row:nth-child(5),
+html.page-enter #provs .row:nth-child(5),
+html.page-enter #regs .row:nth-child(5),
+html.page-enter #tags .row:nth-child(5),
+html.page-enter #editors .row:nth-child(5),
+html.page-enter #hashtags .row:nth-child(5),
+html.page-enter #newmappers .row:nth-child(5),
+html.page-enter #org .row:nth-child(5),
+html.page-enter #disc .row:nth-child(6),
+html.page-enter #forum .row:nth-child(6),
+html.page-enter #notes .row:nth-child(6),
+html.page-enter #review .row:nth-child(6) {
+  animation-delay: 57ms;
+}
+html.page-enter #users .row:nth-child(6),
+html.page-enter #provs .row:nth-child(6),
+html.page-enter #regs .row:nth-child(6),
+html.page-enter #tags .row:nth-child(6),
+html.page-enter #editors .row:nth-child(6),
+html.page-enter #hashtags .row:nth-child(6),
+html.page-enter #newmappers .row:nth-child(6),
+html.page-enter #org .row:nth-child(6),
+html.page-enter #disc .row:nth-child(7),
+html.page-enter #forum .row:nth-child(7),
+html.page-enter #notes .row:nth-child(7),
+html.page-enter #review .row:nth-child(7) {
+  animation-delay: 66ms;
+}
+html.page-enter #users .row:nth-child(n + 7),
+html.page-enter #provs .row:nth-child(n + 7),
+html.page-enter #regs .row:nth-child(n + 7),
+html.page-enter #tags .row:nth-child(n + 7),
+html.page-enter #editors .row:nth-child(n + 7),
+html.page-enter #hashtags .row:nth-child(n + 7),
+html.page-enter #newmappers .row:nth-child(n + 7),
+html.page-enter #org .row:nth-child(n + 7),
+html.page-enter #disc .row:nth-child(n + 8),
+html.page-enter #forum .row:nth-child(n + 8),
+html.page-enter #notes .row:nth-child(n + 8),
+html.page-enter #review .row:nth-child(n + 8) {
+  animation-delay: 73ms;
+}
+
+html.page-enter .track i {
+  transform-origin: left center;
+  animation: page-enter-grow-x var(--duration-bar) var(--ease-drawer) both;
+  animation-delay: 80ms;
+}
+
+html.page-enter .hours i {
+  transform-origin: bottom center;
+  animation: page-enter-grow-y var(--duration-bar) var(--ease-drawer) both;
+}
+
+html.page-enter .hours i:nth-child(1) {
+  animation-delay: 0ms;
+}
+html.page-enter .hours i:nth-child(2) {
+  animation-delay: 9ms;
+}
+html.page-enter .hours i:nth-child(3) {
+  animation-delay: 17ms;
+}
+html.page-enter .hours i:nth-child(4) {
+  animation-delay: 23ms;
+}
+html.page-enter .hours i:nth-child(5) {
+  animation-delay: 29ms;
+}
+html.page-enter .hours i:nth-child(6) {
+  animation-delay: 33ms;
+}
+html.page-enter .hours i:nth-child(7) {
+  animation-delay: 37ms;
+}
+html.page-enter .hours i:nth-child(8) {
+  animation-delay: 40ms;
+}
+html.page-enter .hours i:nth-child(n + 9) {
+  animation-delay: 43ms;
+}
+
+html.page-enter .daily-stack i {
+  transform-origin: bottom center;
+  animation: page-enter-grow-y var(--duration-bar) var(--ease-drawer) both;
+}
+
+html.page-enter .obj-bar i {
+  transform-origin: left center;
+  animation: page-enter-grow-x var(--duration-bar) var(--ease-drawer) both;
+  animation-delay: 80ms;
 }
 
 html {
@@ -479,10 +708,15 @@ section p.sub {
   position: relative;
 }
 
-section:has(.hint:hover),
 section:has(.hint.open),
 section:has(.hint:focus-within) {
   z-index: var(--z-raised);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  section:has(.hint:hover) {
+    z-index: var(--z-raised);
+  }
 }
 
 .hint-btn {
@@ -500,13 +734,16 @@ section:has(.hint:focus-within) {
   transition:
     background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.hint-btn:hover {
-  background: var(--color-surface-raised);
-  border-color: var(--color-border-strong);
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  .hint-btn:hover {
+    background: var(--color-surface-raised);
+    border-color: var(--color-border-strong);
+    color: var(--color-text);
+  }
 }
 
 .hint-btn svg {
@@ -532,11 +769,12 @@ section:has(.hint:focus-within) {
   line-height: var(--leading-normal);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-2px);
+  transform: translateY(-4px) scale(0.96);
+  transform-origin: top right;
   transition:
-    opacity var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out),
-    visibility var(--duration-fast);
+    opacity var(--duration-tooltip) var(--ease-out),
+    transform var(--duration-tooltip) var(--ease-out),
+    visibility var(--duration-tooltip);
   pointer-events: none;
 }
 
@@ -547,8 +785,16 @@ section:has(.hint:focus-within) {
 .hint.open .hint-panel {
   opacity: 1;
   visibility: visible;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
   pointer-events: auto;
+  transition:
+    opacity var(--duration-popover) var(--ease-out),
+    transform var(--duration-popover) var(--ease-out),
+    visibility var(--duration-popover);
+}
+
+.hint-btn:active {
+  transform: scale(0.97);
 }
 
 p.sub.hours-note {
@@ -611,7 +857,7 @@ code {
 
 a {
   color: inherit;
-  transition: color var(--duration-fast) var(--ease-out);
+  transition: color var(--duration-fast) ease;
 }
 
 .label a {
@@ -620,13 +866,15 @@ a {
   font-weight: var(--weight-medium);
 }
 
-.label a:hover {
-  color: var(--color-primary-deep);
-  text-decoration: underline;
-}
+@media (hover: hover) and (pointer: fine) {
+  .label a:hover {
+    color: var(--color-primary-deep);
+    text-decoration: underline;
+  }
 
-.label a:hover code {
-  color: var(--color-primary-deep);
+  .label a:hover code {
+    color: var(--color-primary-deep);
+  }
 }
 
 .name {
@@ -799,7 +1047,8 @@ br + .tag,
   transition:
     background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
   -webkit-user-drag: none;
   user-select: none;
 }
@@ -811,30 +1060,32 @@ button,
   user-select: none;
 }
 
-.btn:hover {
-  background: var(--color-surface-raised);
-  border-color: var(--color-border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
+    background: var(--color-surface-raised);
+    border-color: var(--color-border-strong);
+  }
+
+  .hours i:hover {
+    background: var(--ink-400);
+  }
+
+  .daily-col:hover .act-create {
+    background: var(--color-success-hover);
+  }
+
+  .daily-col:hover .act-change {
+    background: var(--color-warning-hover);
+  }
+
+  .daily-col:hover .act-delete {
+    background: var(--color-error-hover);
+  }
 }
 
 .btn:active {
   background: var(--ink-200);
-  transform: scale(0.98);
-}
-
-.hours i:hover {
-  background: var(--ink-400);
-}
-
-.daily-col:hover .act-create {
-  background: var(--color-success-hover);
-}
-
-.daily-col:hover .act-change {
-  background: var(--color-warning-hover);
-}
-
-.daily-col:hover .act-delete {
-  background: var(--color-error-hover);
+  transform: scale(0.97);
 }
 
 .track i.peak,
@@ -1063,7 +1314,7 @@ footer a {
   position: absolute;
   top: var(--space-3);
   left: 50%;
-  transform: translateX(-50%) translateY(-100%);
+  transform: translateX(-50%) translateY(-100%) scale(0.96);
   opacity: 0;
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
@@ -1075,12 +1326,15 @@ footer a {
   z-index: var(--z-toast);
   pointer-events: none;
   transition:
-    opacity var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    opacity var(--duration-tooltip) var(--ease-out),
+    transform var(--duration-tooltip) var(--ease-out);
   white-space: nowrap;
 }
 
 .map-toast.show {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+  transform: translateX(-50%) translateY(0) scale(1);
+  transition:
+    opacity var(--duration-popover) var(--ease-out),
+    transform var(--duration-popover) var(--ease-out);
 }

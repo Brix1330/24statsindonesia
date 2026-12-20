@@ -322,6 +322,9 @@ def validasi(data):
 
     kontainer_numerik = {
         "top_contributors": ("changes", "changesets"),
+        "top_adders": ("added", "changesets"),
+        "top_modifiers": ("modified", "changesets"),
+        "top_deleters": ("deleted", "changesets"),
         "top_tags": ("count",),
         "top_provinces": ("changes", "changesets", "users"),
         "top_regencies": ("changes", "changesets", "users"),

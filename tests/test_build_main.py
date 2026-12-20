@@ -803,6 +803,16 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
             [c["new_mapper"] for c in out["top_contributors"]], [True, False, False]
         )
 
+        # top kontributor per aksi; bob tak ter-cover diff jadi 0 di ketiganya
+        self.assertEqual(
+            [c["user"] for c in out["top_adders"]], ["newbie", "alice", "bob"]
+        )
+        self.assertEqual([c["added"] for c in out["top_adders"]], [10, 3, 0])
+        self.assertEqual(out["top_modifiers"][0]["user"], "alice")
+        self.assertEqual(out["top_modifiers"][0]["modified"], 1)
+        self.assertEqual(out["top_deleters"][0]["user"], "newbie")
+        self.assertEqual(out["top_deleters"][0]["deleted"], 600)
+
         # provinsi/kabupaten terisi dari assign nyata
         self.assertEqual(out["top_provinces"][0]["province"], "Provinsi Uji")
         self.assertEqual(out["top_provinces"][0]["changes"], 621)

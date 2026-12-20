@@ -2017,6 +2017,8 @@ def main():
             "changes": 0,
             "changesets": 0,
             "added": 0,
+            "modified": 0,
+            "deleted": 0,
             "provinces": Counter(),
             "name": None,
             "uid": None,
@@ -2068,6 +2070,8 @@ def main():
         # create/modify/delete); changeset tak ter-cover menyumbang 0 di sini.
         if covered:
             u["added"] += acts["create"]
+            u["modified"] += acts["modify"]
+            u["deleted"] += acts["delete"]
         u["uid"] = uid
         user_record = users.get(uid) if uid is not None else None
         if isinstance(user_record, dict) and user_record.get("name"):
@@ -2168,6 +2172,25 @@ def main():
             "uid": v.get("uid"),
         }
 
+    def _top_action_row(k, v, field):
+        display = v.get("name") or (k if isinstance(k, str) else str(k))
+        return {
+            "user": display,
+            field: v[field],
+            "changesets": v["changesets"],
+            "uid": v.get("uid"),
+        }
+
+    def _top_action_list(field):
+        return sorted(
+            (_top_action_row(k, v, field) for k, v in per_user.items()),
+            key=lambda r: -r[field],
+        )[:10]
+
+    top_adders = _top_action_list("added")
+    top_modifiers = _top_action_list("modified")
+    top_deleters = _top_action_list("deleted")
+
     top_users = sorted(
         (_top_user_row(k, v) for k, v in per_user.items()), key=lambda r: -r["changes"]
     )[:10]
@@ -2247,6 +2270,9 @@ def main():
         },
         "trend": trend,
         "top_contributors": top_users,
+        "top_adders": top_adders,
+        "top_modifiers": top_modifiers,
+        "top_deleters": top_deleters,
         "top_tags": [{"tag": k, "count": v} for k, v in tags.most_common(15)],
         "osmose": osmose,
         "actions": action_out,

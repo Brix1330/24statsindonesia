@@ -362,6 +362,7 @@ test("kontrak: kunci normalizeData(sample) ⊆ KUNCI_WAJIB ∪ {sample} dan semu
   // Perbarui daftar ini bersamaan bila KUNCI_WAJIB Python berubah.
   const KUNCI_WAJIB = [
     "generated_at", "window", "summary", "trend", "top_contributors",
+    "top_adders", "top_modifiers", "top_deleters",
     "top_tags", "osmose", "actions", "top_provinces", "top_regencies",
     "new_mappers", "discussions", "top_editors", "hashtags", "hours_wib",
     "map_points", "review", "notes", "tasking_manager", "organised_editing",
@@ -436,7 +437,7 @@ function lineWith(needle) {
 
 test("wiring: kontributor teratas memakai esc(r.user) pada baris sink-nya", () => {
   assert.ok(lineWith("const userName = esc(r.user)").includes("esc(r.user)"));
-  assert.equal(countOf("esc(r.user)"), 1);
+  assert.equal(countOf("esc(r.user)"), 4);
 });
 
 test("wiring: provinsi memakai esc(provID(r.province))", () => {

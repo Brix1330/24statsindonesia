@@ -11,6 +11,7 @@ Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis
 - **Ringkasan & perubahan**: jumlah changeset, kontributor, perubahan, serta objek dibuat/diubah/dihapus (node/way/relation).
 - **Peta sebaran edit**: titik tengah setiap changeset (Leaflet), diperbesar menurut jumlah perubahan.
 - **Top 10 kontributor, provinsi, dan kabupaten/kota**: dari changeset OSM API; provinsi dan kabupaten/kota dari titik tengah bbox changeset.
+- **Top kontributor per aksi**: tiga peringkat terbanyak objek dibuat, diubah, dan dihapus (hanya dari changeset yang tercakup diff).
 - **Jam paling sibuk (WIB)** dan **tren 7 hari**: dari waktu changeset dan riwayat harian yang disimpan di cache.
 - **Tag paling banyak disentuh** (15 teratas): dari replikasi diff per jam.
 - **Editor yang dipakai** dan **kampanye/hashtag**: dari tag `created_by`, `hashtags`, dan teks komentar changeset.

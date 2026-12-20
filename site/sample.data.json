@@ -171,6 +171,78 @@
             "changesets_total": 210
         }
     ],
+    "top_adders": [
+        {
+            "user": "user_1",
+            "added": 12000,
+            "changesets": 20,
+            "uid": 310000101
+        },
+        {
+            "user": "user_2",
+            "added": 9000,
+            "changesets": 19,
+            "uid": 310000102
+        },
+        {
+            "user": "user_3",
+            "added": 6000,
+            "changesets": 18,
+            "uid": 310000103
+        },
+        {
+            "user": "user_4",
+            "added": 3500,
+            "changesets": 17,
+            "uid": 310000104
+        }
+    ],
+    "top_modifiers": [
+        {
+            "user": "user_1",
+            "modified": 7000,
+            "changesets": 20,
+            "uid": 310000101
+        },
+        {
+            "user": "user_2",
+            "modified": 5000,
+            "changesets": 19,
+            "uid": 310000102
+        },
+        {
+            "user": "user_3",
+            "modified": 3000,
+            "changesets": 18,
+            "uid": 310000103
+        },
+        {
+            "user": "user_5",
+            "modified": 1800,
+            "changesets": 16,
+            "uid": 310000105
+        }
+    ],
+    "top_deleters": [
+        {
+            "user": "user_4",
+            "deleted": 4000,
+            "changesets": 17,
+            "uid": 310000104
+        },
+        {
+            "user": "user_5",
+            "deleted": 2000,
+            "changesets": 16,
+            "uid": 310000105
+        },
+        {
+            "user": "user_6",
+            "deleted": 1000,
+            "changesets": 15,
+            "uid": 310000106
+        }
+    ],
     "top_tags": [
         {
             "tag": "building=yes",

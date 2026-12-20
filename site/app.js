@@ -1,4 +1,14 @@
+let dismissPageEnter = () => {};
+
 if (typeof document !== "undefined") {
+  // Kelas animasi masuk hanya untuk render awal: dicabut 500ms sesudah
+  // render pertama selesai, langsung saat muat-lebih diklik, dan saat
+  // data gagal dimuat — agar render ulang sesudahnya tidak memutar
+  // ulang animasi masuk.
+  document.documentElement.classList.add("page-enter");
+  dismissPageEnter = () =>
+    document.documentElement.classList.remove("page-enter");
+
   document.addEventListener("dragstart", (e) => {
     if (e.target.closest && e.target.closest("button, .btn, [role='button']")) {
       e.preventDefault();
@@ -108,6 +118,7 @@ function renderWithLoadMore(
     const label = expanded ? "Muat lebih sedikit" : "Muat lebih banyak";
     btn.innerHTML = `${icon(iconName)}${label}`;
     btn.addEventListener("click", () => {
+      dismissPageEnter();
       const prevExpanded = state.expanded;
       const nextExpanded = !prevExpanded;
       const savedNodes = el.childNodes ? [...el.childNodes] : null;
@@ -585,12 +596,18 @@ function normalizeData(d) {
         for (const f of fields) if (r[f] != null) r[f] = num(r[f]);
   };
   d.top_contributors = objArr(d.top_contributors);
+  d.top_adders = objArr(d.top_adders);
+  d.top_modifiers = objArr(d.top_modifiers);
+  d.top_deleters = objArr(d.top_deleters);
   d.top_provinces = objArr(d.top_provinces);
   d.top_regencies = objArr(d.top_regencies);
   d.top_tags = objArr(d.top_tags);
   d.top_editors = objArr(d.top_editors);
   d.hashtags = objArr(d.hashtags);
   numFields(d.top_contributors, ["changes", "changesets"]);
+  numFields(d.top_adders, ["added", "changesets"]);
+  numFields(d.top_modifiers, ["modified", "changesets"]);
+  numFields(d.top_deleters, ["deleted", "changesets"]);
   numFields(d.top_provinces, ["changes", "users"]);
   numFields(d.top_regencies, ["changes", "users"]);
   numFields(d.top_tags, ["count"]);
@@ -908,6 +925,60 @@ if (typeof document !== "undefined") {
       });
     } catch (e) {
       fail("users", "Belum ada data", "", e);
+    }
+
+    try {
+      const topAdders = d.top_adders;
+      const topAddersMax = max1(topAdders.map((x) => x.added));
+      renderWithLoadMore("top-adders", topAdders, (r, i) => {
+        const userName = esc(r.user);
+        return rankedRow({
+          rank: i + 1,
+          label: `${extLink(osmUser(r.user), userName, { title: r.user })}`,
+          title: r.user,
+          value: `${fmt(r.added)} <small>· ${r.changesets} cs</small>`,
+          width: (r.added / topAddersMax) * 100,
+          peak: i === 0,
+        });
+      });
+    } catch (e) {
+      fail("top-adders", "Belum ada data", "", e);
+    }
+
+    try {
+      const topModifiers = d.top_modifiers;
+      const topModifiersMax = max1(topModifiers.map((x) => x.modified));
+      renderWithLoadMore("top-modifiers", topModifiers, (r, i) => {
+        const userName = esc(r.user);
+        return rankedRow({
+          rank: i + 1,
+          label: `${extLink(osmUser(r.user), userName, { title: r.user })}`,
+          title: r.user,
+          value: `${fmt(r.modified)} <small>· ${r.changesets} cs</small>`,
+          width: (r.modified / topModifiersMax) * 100,
+          peak: i === 0,
+        });
+      });
+    } catch (e) {
+      fail("top-modifiers", "Belum ada data", "", e);
+    }
+
+    try {
+      const topDeleters = d.top_deleters;
+      const topDeletersMax = max1(topDeleters.map((x) => x.deleted));
+      renderWithLoadMore("top-deleters", topDeleters, (r, i) => {
+        const userName = esc(r.user);
+        return rankedRow({
+          rank: i + 1,
+          label: `${extLink(osmUser(r.user), userName, { title: r.user })}`,
+          title: r.user,
+          value: `${fmt(r.deleted)} <small>· ${r.changesets} cs</small>`,
+          width: (r.deleted / topDeletersMax) * 100,
+          peak: i === 0,
+        });
+      });
+    } catch (e) {
+      fail("top-deleters", "Belum ada data", "", e);
     }
 
     try {
@@ -1436,8 +1507,10 @@ if (typeof document !== "undefined") {
     }
 
     queueLoadMoreFit();
+    setTimeout(dismissPageEnter, 500);
   })
   .catch((e) => {
+    dismissPageEnter();
     // Hanya tampilkan galat global bila render belum menghasilkan KPI sama sekali;
     // kegagalan sebagian sudah ditangani per bagian di dalam render.
     if (!document.querySelector("#kpis .kpi")) {
