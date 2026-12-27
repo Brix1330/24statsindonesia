@@ -853,6 +853,7 @@ code {
 
 .label {
   min-width: 0;
+  overflow: hidden;
 }
 
 a {
@@ -864,6 +865,12 @@ a {
   text-decoration: none;
   color: var(--color-text);
   font-weight: var(--weight-medium);
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -883,6 +890,35 @@ a {
   text-overflow: ellipsis;
   display: block;
   font-weight: var(--weight-medium);
+  min-width: 0;
+}
+
+.name a {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.label:focus-within,
+.name:focus-within {
+  overflow: visible;
+}
+
+.label a:focus-visible,
+.name a:focus-visible {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+  max-width: none;
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-xs);
+  padding: 0 var(--space-1);
+  position: relative;
+  z-index: var(--z-raised);
 }
 
 .track {

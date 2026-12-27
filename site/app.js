@@ -527,12 +527,27 @@ function timeAgo(iso) {
 }
 
 function delta(now, prev, invert = false, neutral = false) {
-  if (!prev || !Number.isFinite(now) || !Number.isFinite(prev)) return "";
-  const p = Math.round(((now - prev) / prev) * 100);
-  let cls = p > 0 ? "up" : p < 0 ? "down" : "";
+  // prev yang null/undefined/tak hingga dianggap tidak ada baseline; 0 tetap valid
+  if (prev == null || !Number.isFinite(prev)) return "";
+  if (!Number.isFinite(now)) return "";
+  let p, cls, teks;
+  if (prev === 0) {
+    if (now === 0) {
+      p = 0;
+      cls = "";
+      teks = "0% vs kemarin";
+    } else {
+      cls = now > 0 ? "up" : "down";
+      teks = `+${fmt(now)} baru`;
+    }
+  } else {
+    p = Math.round(((now - prev) / prev) * 100);
+    cls = p > 0 ? "up" : p < 0 ? "down" : "";
+    teks = `${p > 0 ? "+" : ""}${p}% vs kemarin`;
+  }
   if (neutral) cls = "";
   else if (invert && cls) cls = cls === "up" ? "down" : "up";
-  return `<span class="d ${cls}">${p > 0 ? "+" : ""}${p}% vs kemarin</span>`;
+  return `<span class="d ${cls}">${teks}</span>`;
 }
 
 // Persen untuk teks lokasi: desimal koma Indonesia; layar tetap "–" bila tak berhingga
@@ -749,6 +764,11 @@ if (typeof document !== "undefined") {
     function initMap() {
     try {
       if (window.L && d.map_points.length) {
+        // Hapus fallback statis (#map > p.empty) sebelum peta dibuat; kondisi
+        // kosong/gagal di cabang else/catch bawah tetap berfungsi.
+        const mapContainer = $("map");
+        const staticEmpty = mapContainer?.querySelector("p.empty");
+        if (staticEmpty) staticEmpty.remove();
         const initialView = { center: [-2.5, 118], zoom: 5 };
         const map = L.map("map", { scrollWheelZoom: false }).setView(
           initialView.center,
