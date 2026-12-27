@@ -24,6 +24,7 @@ import io
 import json
 import math
 import os
+import random
 import re
 import sys
 import time
@@ -68,6 +69,9 @@ MAX_CHANGESET_SPAN_DEG = 5.0
 
 # Akun yang dibuat dalam N hari terakhir dihitung sebagai "new mapper".
 NEW_MAPPER_DAYS = 30
+
+# Jumlah maksimum seq diff yang gagal di toleransi sebelum build dibatalkan.
+MAX_FAILED_SEQS = 2
 
 # Akun dengan status admin yang ditandai di daftar kontributor teratas.
 ADMIN_USERS = {
@@ -221,6 +225,26 @@ def http_get(url, timeout=120, retries=3, max_bytes=None):
                     return data
         except ValueError:
             raise
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code == 429:
+                retry_after = e.headers.get("Retry-After")
+                if retry_after is not None:
+                    try:
+                        wait = int(retry_after)
+                    except ValueError:
+                        wait = 60
+                else:
+                    wait = min(60, 5 * attempt * (1 + random.random()))
+                print(
+                    f"  ! {url} percobaan {attempt}: HTTP 429 rate-limited, "
+                    f"menunggu {wait} detik",
+                    file=sys.stderr,
+                )
+                time.sleep(wait)
+                continue
+            print(f"  ! {url} percobaan {attempt}: {e}", file=sys.stderr)
+            time.sleep(5 * attempt)
         except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
             last = e
             print(f"  ! {url} percobaan {attempt}: {e}", file=sys.stderr)
@@ -688,11 +712,29 @@ def seq_path(seq):
 
 
 def current_hour_seq():
-    txt = http_get(f"{REPL_HOUR}/state.txt").decode()
-    for line in txt.splitlines():
-        if line.startswith("sequenceNumber="):
-            return int(line.split("=")[1])
-    raise RuntimeError("sequenceNumber tidak ditemukan")
+    try:
+        txt = http_get(f"{REPL_HOUR}/state.txt").decode()
+        for line in txt.splitlines():
+            if line.startswith("sequenceNumber="):
+                return int(line.split("=")[1])
+    except Exception as e:  # noqa: BLE001 - endpoint tak terjangkau, coba cadangan cache
+        print(
+            f"  ! Gagal ambil sequenceNumber dari Planet: {e}",
+            file=sys.stderr,
+        )
+    # Fallback: seq tertinggi yang sudah ada di cache diff
+    if os.path.isdir(HOURS_DIR):
+        cached_seqs = []
+        for name in os.listdir(HOURS_DIR):
+            try:
+                cached_seqs.append(int(name.split(".")[0]))
+            except ValueError:
+                pass
+        if cached_seqs:
+            return max(cached_seqs)
+    raise RuntimeError(
+        "sequenceNumber tidak ditemukan dan tidak ada cache diff sebagai cadangan"
+    )
 
 
 def _empty_bucket():
@@ -944,9 +986,17 @@ def load_hour_summaries(candidate_ids):
                 os.remove(os.path.join(HOURS_DIR, name))
         except ValueError:
             pass
-    if failed:
-        raise RuntimeError(f"Gagal memuat ringkasan diff untuk seq: {failed}")
-    return summaries
+    if len(failed) > MAX_FAILED_SEQS:
+        raise RuntimeError(
+            f"Terlalu banyak diff gagal: {len(failed)} seq ({failed}); build dibatalkan"
+        )
+    elif failed:
+        print(
+            f"  ! {len(failed)} diff gagal (toleransi {MAX_FAILED_SEQS}); "
+            "lanjut dengan data parsial",
+            file=sys.stderr,
+        )
+    return summaries, len(failed)
 
 
 def _load_candidate_union():
@@ -1997,7 +2047,7 @@ def main():
     print("3. Diff per jam ...")
     candidate_union = _load_candidate_union()
     _save_candidate_union(candidate_union, candidate_ids)
-    summaries = load_hour_summaries(candidate_ids | set(candidate_union))
+    summaries, hours_failed = load_hour_summaries(candidate_ids | set(candidate_union))
 
     actions = {a: Counter() for a in ("create", "modify", "delete")}
     cs_actions = defaultdict(
@@ -2322,6 +2372,7 @@ def main():
     out = {
         "generated_at": iso(NOW),
         "window": {"start": iso(START), "end": iso(NOW)},
+        "hours_failed": hours_failed,
         "summary": {
             "changesets": len(changesets),
             "contributors": len(per_user),
