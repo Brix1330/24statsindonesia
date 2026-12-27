@@ -48,7 +48,7 @@ jobs:
         run: |
           uv run ruff check .
           uv run ruff format --check .
-          npx -y pyright@1.1.414
+          uv run pyright
 
       # Uji regresi lokal (stdlib saja) sebelum build diabaikan-di-CI
       - name: Uji regresi
@@ -145,3 +145,64 @@ jobs:
       - name: Kirim ringkasan
         if: env.TELEGRAM_BOT_TOKEN != ''
         run: uv run telegram-summary
+
+  # Notifikasi kegagalan build/deploy ke channel Telegram terpisah (bukan publik).
+  notify-failure:
+    needs: [build, deploy]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TELEGRAM_FAILURE_BOT_TOKEN: ${{ secrets.TELEGRAM_FAILURE_BOT_TOKEN }}
+      TELEGRAM_FAILURE_CHAT_ID: ${{ secrets.TELEGRAM_FAILURE_CHAT_ID }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      GITHUB_RUN_ID: ${{ github.run_id }}
+      GITHUB_SERVER_URL: ${{ github.server_url }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.TELEGRAM_FAILURE_BOT_TOKEN != '' && env.TELEGRAM_FAILURE_CHAT_ID != ''
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: env.TELEGRAM_FAILURE_BOT_TOKEN != '' && env.TELEGRAM_FAILURE_CHAT_ID != ''
+        with:
+          python-version: "3.14"
+      - name: Install deps
+        if: env.TELEGRAM_FAILURE_BOT_TOKEN != '' && env.TELEGRAM_FAILURE_CHAT_ID != ''
+        run: uv sync --locked
+      - name: Kirim notifikasi kegagalan
+        if: env.TELEGRAM_FAILURE_BOT_TOKEN != '' && env.TELEGRAM_FAILURE_CHAT_ID != ''
+        run: |
+          uv run python -B - <<'PY'
+          import json, os, sys, urllib.error, urllib.parse, urllib.request
+          from datetime import UTC, datetime
+          token = os.environ.get("TELEGRAM_FAILURE_BOT_TOKEN", "").strip()
+          chat = os.environ.get("TELEGRAM_FAILURE_CHAT_ID", "").strip()
+          repo = os.environ.get("GITHUB_REPOSITORY", "")
+          run_id = os.environ.get("GITHUB_RUN_ID", "")
+          server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+          now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+          run_url = f"{server}/{repo}/actions/runs/{run_id}"
+          text = (
+            f"🚨 <b>Gagal build 24 jam OSM Indonesia</b>\n"
+            f"Repo: {repo}\n"
+            f"Waktu: {now}\n"
+            f"Run: <a href=\"{run_url}\">#{run_id}</a>"
+          )
+          body = urllib.parse.urlencode(
+              {
+                  "chat_id": chat,
+                  "text": text,
+                  "parse_mode": "HTML",
+                  "disable_web_page_preview": "true",
+              }
+          ).encode()
+          req = urllib.request.Request(
+              f"https://api.telegram.org/bot{token}/sendMessage", data=body
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  print("Terkirim:", json.loads(r.read()).get("ok"))
+          except urllib.error.HTTPError as err:
+              print("Gagal kirim:", err.code, err.read().decode()[:300], file=sys.stderr)
+              sys.exit(1)
+          PY
