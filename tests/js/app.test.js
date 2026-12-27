@@ -255,8 +255,9 @@ test("arr: hanya array yang lolos, selainnya []", () => {
 
 // --- P1: delta / pctText ------------------------------------------------------
 
-test("delta: prev 0/kosong atau now tak berhingga menghilangkan badge", () => {
-  assert.equal(delta(5, 0), "");
+test("delta: prev null atau now tak hingga menghilangkan badge; prev 0 dengan now > 0 menampilkan +N baru", () => {
+  assert.equal(delta(5, 0), '<span class="d up">+5 baru</span>');
+  assert.equal(delta(0, 0), '<span class="d ">0% vs kemarin</span>');
   assert.equal(delta(50, null), "");
   assert.equal(delta(null, 100), "");
 });

@@ -641,7 +641,7 @@ def _fixture_summaries(candidate_ids):
             "2026-12-15T12:00": bucket({"node": 10}, {}, {"node": 600}, {}),
         },
     }
-    return [{"101": entri101, "103": entri103}]
+    return ([{"101": entri101, "103": entri103}], 0)
 
 
 def _fixture_users(uids):

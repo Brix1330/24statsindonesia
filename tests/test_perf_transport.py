@@ -255,7 +255,7 @@ class TestGetJson(_FrozenBuildStats):
 # ---------------------------------------------------------------------------
 
 
-class TestHourSeq(_FrozenBuildStats):
+class TestHourSeq(_FrozenBuildStats, _TempCache):
     def test_parses_sequence_number(self):
         body = b"2026-12-15T11:00:00Z\nsequenceNumber=12345\n"
         with mock.patch.object(bs, "http_get", return_value=body):

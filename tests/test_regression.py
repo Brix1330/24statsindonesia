@@ -667,9 +667,10 @@ class TestSummaryFormatAndLoad(_TempCache):
             mock.patch.object(bs, "current_hour_seq", return_value=latest),
             mock.patch.object(bs, "http_get", return_value=xml),
         ):
-            summaries = _quiet(bs.load_hour_summaries, {7})
+            summaries, hours_failed = _quiet(bs.load_hour_summaries, {7})
         # Pin kontrak: 25 jam (latest-24..latest) di load_hour_summaries.
         self.assertEqual(len(summaries), 25)  # pin kontrak
+        self.assertEqual(hours_failed, 0)
         rewritten = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(rewritten["7"]["create"]["node"], 1)
         self.assertIs(type(rewritten["7"]["create"]["node"]), int)
@@ -684,8 +685,11 @@ class TestSummaryFormatAndLoad(_TempCache):
             "</create></osmChange>"
         )
 
+        failing = (latest, latest - 1, latest - 2)
+
         def fake_http_get(url, **kwargs):
-            if f"{latest}.osc.gz" in url or "/000/001/000.osc.gz" in url:
+            # Toleransi gagal: >2 seq harus gagal untuk memicu RuntimeError.
+            if any(f"{bs.seq_path(seq)}.osc.gz" in url for seq in failing):
                 return b"bukan gzip"
             return xml
 
@@ -707,8 +711,11 @@ class TestSummaryFormatAndLoad(_TempCache):
         )
         latest = 2000
 
+        failing = (latest, latest - 1, latest - 2)
+
         def fake_http_get(url, **kwargs):
-            if "000/002/000" in url:
+            # Toleransi gagal: >2 seq harus gagal untuk memicu RuntimeError.
+            if any(f"{bs.seq_path(seq)}.osc.gz" in url for seq in failing):
                 raise OSError("jaringan putus")
             return xml
 

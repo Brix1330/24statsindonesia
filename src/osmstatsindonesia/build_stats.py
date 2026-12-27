@@ -714,14 +714,16 @@ def seq_path(seq):
 def current_hour_seq():
     try:
         txt = http_get(f"{REPL_HOUR}/state.txt").decode()
-        for line in txt.splitlines():
-            if line.startswith("sequenceNumber="):
-                return int(line.split("=")[1])
     except Exception as e:  # noqa: BLE001 - endpoint tak terjangkau, coba cadangan cache
         print(
             f"  ! Gagal ambil sequenceNumber dari Planet: {e}",
             file=sys.stderr,
         )
+        txt = None
+    if txt is not None:
+        for line in txt.splitlines():
+            if line.startswith("sequenceNumber="):
+                return int(line.split("=")[1])
     # Fallback: seq tertinggi yang sudah ada di cache diff
     if os.path.isdir(HOURS_DIR):
         cached_seqs = []
