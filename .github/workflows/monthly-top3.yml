@@ -88,6 +88,12 @@ jobs:
             --month "${{ steps.meta.outputs.month_id }}" \
             --out-dir monthly-out
 
+      - name: Setup Chrome
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: stable
+
       - name: Render PNG (Chrome headless)
         run: |
           CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
