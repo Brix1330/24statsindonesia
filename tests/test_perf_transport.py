@@ -1262,7 +1262,7 @@ class TestPerfLoadHoursSmoke(_FrozenBuildStats, _TempCache):
             mock.patch.object(bs, "current_hour_seq", return_value=1000),
             mock.patch.object(bs, "http_get", return_value=xml),
         ):
-            summaries = _quiet(bs.load_hour_summaries, {7})
+            summaries, _failed = _quiet(bs.load_hour_summaries, {7})
         elapsed = time.perf_counter() - t0
         print(f"[perf] load_hour_summaries mocked-25: {elapsed:.2f}s")
         self.assertLess(elapsed, 2.0)
