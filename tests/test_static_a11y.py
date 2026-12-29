@@ -17,8 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 INDEX_HTML = ROOT / "site" / "index.html"
-STYLES_CSS = ROOT / "site" / "styles.css"
-APP_JS = ROOT / "site" / "app.js"
+STYLES_CSS = ROOT / "site" / "css" / "styles.css"
+APP_JS = ROOT / "site" / "js" / "app.js"
 
 
 def _read_css(path):
@@ -29,6 +29,30 @@ def _read_css(path):
         return _read_css(imported)
 
     return re.sub(r'@import\s+url\(["\']?([^"\')]+)["\']?\)\s*;', _resolve_import, text)
+
+
+def _css_blocks(text):
+    """Kembalikan daftar (header, body) untuk setiap aturan/blok CSS."""
+    blocks = []
+    pos = 0
+    while True:
+        open_brace = text.find("{", pos)
+        if open_brace == -1:
+            break
+        header = text[pos:open_brace].strip()
+        depth = 1
+        i = open_brace + 1
+        while i < len(text) and depth:
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+            i += 1
+        if depth != 0:
+            break
+        blocks.append((header, text[open_brace + 1 : i - 1]))
+        pos = i
+    return blocks
 
 
 # ---------------------------------------------------------------------------
@@ -218,7 +242,17 @@ class TestStaticHtmlContract(unittest.TestCase):
 
     def test_every_image_has_alt(self):
         for attrs in self.doc.images:
-            self.assertIn("alt", attrs, f"<img> tanpa alt: {attrs}")
+            self.assertIn("alt", attrs, f" tanpa alt: {attrs}")
+
+    def test_to_top_icon_not_wiped_by_i18n(self):
+        # data-i18n pada tombol akan menggantikan textContent dan menghapus SVG.
+        html = INDEX_HTML.read_text(encoding="utf-8")
+        start = html.index('id="to-top"')
+        block = html[start : start + 1200]
+        self.assertIn("<svg", block)
+        self.assertIn('class="to-top-icon"', block)
+        self.assertIn('data-i18n="toTop"', block)
+        self.assertNotIn('id="to-top" data-i18n', block)
 
     def test_map_is_labelled_group_with_text_alternative_list(self):
         self.assertIn("map", self.doc.ids)
@@ -522,10 +556,68 @@ class TestAppJsA11yPatterns(unittest.TestCase):
             r'parsed\.protocol\s*===\s*"https:"',
         )
         self.assertRegex(self.js, r"new URL\(t\)")
+        self.assertRegex(self.js, r"new URL\(t\)")
         self.assertRegex(
             self.js,
             r"/\[\\u0000-\\u001f\\u007f-\\u009f]/",
         )
+
+
+class TestFooterAttributionLayout(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.css = _read_css(STYLES_CSS)
+
+    def test_footer_grid_places_button_beside_attribution(self):
+        footer = re.search(r"footer\s*\{(.*?)\}", self.css, re.S)
+        self.assertIsNotNone(footer, "aturan footer wajib ada")
+        block = footer.group(1)
+        self.assertIn("display: grid", block)
+        self.assertIn("grid-template-columns", block)
+        self.assertIn("minmax(0, 1fr) auto", block)
+
+    def test_to_top_row_aligned_end_and_not_above_attribution(self):
+        row = re.search(r"\.to-top-row\s*\{(.*?)\}", self.css, re.S)
+        self.assertIsNotNone(row, "aturan .to-top-row wajib ada")
+        self.assertIn("justify-self: end", row.group(1))
+        self.assertNotRegex(
+            self.css,
+            r"\.to-top-row\s*\{[^}]*order:\s*-1",
+            "tombol tidak boleh diatur di atas atribusi pada mobile",
+        )
+
+    def test_to_top_label_centered_in_remaining_space(self):
+        html = INDEX_HTML.read_text(encoding="utf-8")
+        self.assertIn('class="to-top-label" data-i18n="toTop"', html)
+        label = re.search(
+            r"#to-top\s+\.to-top-label\s*\{(.*?)\}",
+            self.css,
+            re.S,
+        )
+        self.assertIsNotNone(label, "aturan .to-top-label wajib ada")
+        self.assertIn("flex: 1", label.group(1))
+        self.assertIn("text-align: center", label.group(1))
+
+    def test_mobile_places_button_above_attribution(self):
+        mobile_footer = None
+        for header, body in _css_blocks(self.css):
+            if header.startswith("@media (max-width: 600px)") and "footer {" in body:
+                mobile_footer = body
+                break
+        self.assertIsNotNone(
+            mobile_footer,
+            "breakpoint mobile 600px dengan grid footer wajib ada",
+        )
+        areas = re.search(
+            r"grid-template-areas:\s*(.*?);",
+            mobile_footer,
+            re.S,
+        )
+        self.assertIsNotNone(areas, "grid mobile harus menetapkan area")
+        self.assertRegex(areas.group(1), r'"button"\s*"text"')
+        row = re.search(r"\.to-top-row\s*\{([^}]*)\}", mobile_footer, re.S)
+        self.assertIsNotNone(row, "aturan .to-top-row mobile wajib ada")
+        self.assertIn("justify-self: center", row.group(1))
 
 
 if __name__ == "__main__":
