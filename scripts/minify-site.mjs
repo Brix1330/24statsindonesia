@@ -7,13 +7,13 @@ import { oxc } from "@node-minify/oxc";
 // minified output only exists in the uploaded artifact and is not committed.
 await minify({
   compressor: oxc,
-  input: "site/app.js",
-  output: "site/app.min.js",
+  input: "site/js/app.js",
+  output: "site/js/app.min.js",
 });
 await minify({
   compressor: lightningCss,
-  input: "site/styles.css",
-  output: "site/styles.min.css",
+  input: "site/css/styles.css",
+  output: "site/css/styles.min.css",
 });
 await minify({
   compressor: minifyHtml,

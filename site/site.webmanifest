@@ -9,7 +9,15 @@
   "background_color": "#ffffff",
   "theme_color": "#418639",
   "icons": [
-    { "src": "favicon-192.webp", "sizes": "192x192", "type": "image/webp" },
-    { "src": "favicon-512.webp", "sizes": "512x512", "type": "image/webp" }
+    {
+      "src": "assets/favicon-192.webp",
+      "sizes": "192x192",
+      "type": "image/webp"
+    },
+    {
+      "src": "assets/favicon-512.webp",
+      "sizes": "512x512",
+      "type": "image/webp"
+    }
   ]
 }

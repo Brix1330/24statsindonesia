@@ -33,7 +33,7 @@ from osmstatsindonesia import ROOT
 
 CACHE = os.path.join(ROOT, "cache")
 HOURS_DIR = os.path.join(CACHE, "hours")
-DEFAULT_OUT = os.path.join(ROOT, "site", "data.json")
+DEFAULT_OUT = os.path.join(ROOT, "site", "data", "data.json")
 PROVINCES_FILE = os.path.join(CACHE, "provinces.geojson")
 REGENCIES_FILE = os.path.join(CACHE, "regencies.geojson")
 MONTHLY_DIR = os.path.join(CACHE, "monthly")

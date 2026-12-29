@@ -2,7 +2,7 @@ User-agent: *
 Allow: /
 
 # Halaman & data contoh tidak perlu diindeks: kanonis ke halaman utama
-Disallow: /sample.data.json
+Disallow: /data/sample.data.json
 Disallow: /*?sample*
 Disallow: /404.html
 

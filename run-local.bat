@@ -7,14 +7,14 @@ setlocal EnableDelayedExpansion
 :: Skrip ini:
 ::   [1/4] Memeriksa uv (>= 0.14) dan Python (>= 3.14)
 ::   [2/4] Pilih data (menu interaktif, default: 2 jika data.json ada, else 1)
-::   [3/4] Bangun data (hanya pilihan 1: unduh & proses dari OSM ke site\data.json)
+::   [3/4] Bangun data (hanya pilihan 1: unduh & proses dari OSM ke site\data\data.json)
 ::         Pertama kali ~15-30 menit (cache dibangun). Berikutnya jauh lebih cepat.
 ::   [4/4] Jalankan HTTP server di http://127.0.0.1:8000/ (default PORT=8000)
 ::         Server di jendela terpisah (diminimalkan); browser dibuka setelah
 ::         port terkonfirmasi mendengarkan. Port yang sudah terpakai
 ::         dideteksi dulu dan skrip berhenti tanpa membuka browser.
-::         - Pilihan 1/2: data asli (site\data.json)
-::         - Pilihan 3: data contoh (site\sample.data.json) -> URL dibuka dengan ?sample=1
+::         - Pilihan 1/2: data asli (site\data\data.json)
+::         - Pilihan 3: data contoh (site\data\sample.data.json) -> URL dibuka dengan ?sample=1
 ::         - Mode serve / --server-only: lewati menu & build, sajikan data yg ada
 ::   Data contoh (sample.data.json) tidak pernah ditimpa.
 ::   Data asli (data.json) di-gitignore, hanya ada lokal.
@@ -113,15 +113,15 @@ echo ============================================================
 echo  [2/4] PILIH SUMBER DATA
 echo ============================================================
 echo.
-echo   [1] Data asli terbaru       -- unduh ^& proses dari OSM (site\data.json)
-echo   [2] Data asli yang sudah ada  -- site\data.json, tanpa unduh
-echo   [3] Data contoh               -- site\sample.data.json, tanpa unduh
+echo   [1] Data asli terbaru       -- unduh ^& proses dari OSM (site\data\data.json)
+echo   [2] Data asli yang sudah ada  -- site\data\data.json, tanpa unduh
+echo   [3] Data contoh               -- site\data\sample.data.json, tanpa unduh
 echo   [0] Keluar
 echo.
 
 :: Tentukan default: 2 jika data.json ada, else 1
 set "DEFAULT_CHOICE=1"
-if exist "site\data.json" set "DEFAULT_CHOICE=2"
+if exist "site\data\data.json" set "DEFAULT_CHOICE=2"
 
 :: Read choice with set /p (if user presses Enter, CHOICE retains DEFAULT_CHOICE)
 set "CHOICE=%DEFAULT_CHOICE%"
@@ -133,12 +133,12 @@ if "%CHOICE%"=="1" (
     goto :BUILD_STEP
 )
 if "%CHOICE%"=="2" (
-    if exist "site\data.json" (
+    if exist "site\data\data.json" (
         set "DATA_MODE=EXISTING"
         goto :SERVER_STEP
     ) else (
         echo.
-        echo PERINGATAN: Belum ada data asli ^(site\data.json tidak ditemukan^).
+        echo PERINGATAN: Belum ada data asli ^(site\data\data.json tidak ditemukan^).
         echo Pilih [1] untuk mengunduh dari OSM, atau [3] untuk data contoh.
         echo.
         goto :MENU_LOOP
@@ -164,32 +164,32 @@ goto :MENU_LOOP
 :: ============================================================
 :BUILD_STEP
 echo.
-echo [3/4] Membangun data statistik ^(site\data.json^) ...
+echo [3/4] Membangun data statistik ^(site\data\data.json^) ...
 echo.
 echo Catatan:
 echo   - Pertama kali butuh ~15-30 menit: mengunduh ^& memproses 25 file diff
 echo     per jam dari planet.openstreetmap.org ke folder cache^.
 echo   - Run berikutnya jauh lebih cepat ^(cache dipakai ulang^).
 echo   - JANGAN tutup jendela ini saat proses berjalan.
-echo   - Data contoh ^(site\sample.data.json^) TIDAK akan ditimpa.
-echo   - Data asli hanya ditulis di site\data.json ^(di-gitignore^).
+echo   - Data contoh ^(site\data\sample.data.json^) TIDAK akan ditimpa.
+echo   - Data asli hanya ditulis di site\data\data.json ^(di-gitignore^).
 echo.
 
-uv run build-stats --out site\data.json
+uv run build-stats --out site\data\data.json
 set "BUILD_EXIT=!ERRORLEVEL!"
 if !BUILD_EXIT! neq 0 (
     echo.
     echo ============================================================
     echo GAGAL membangun data ^(exit code !BUILD_EXIT!^).
     echo ============================================================
-    echo Data asli ^(site\data.json^) ^& data contoh ^(site\sample.data.json^)
+    echo Data asli ^(site\data\data.json^) ^& data contoh ^(site\data\sample.data.json^)
     echo tidak berubah karena script hanya menulis di akhir.
     echo.
     pause
     exit /b 1
 )
 echo.
-echo Data asli berhasil dibuat: site\data.json
+echo Data asli berhasil dibuat: site\data\data.json
 
 :: ============================================================
 :: [4/4] Jalankan HTTP server
@@ -199,20 +199,20 @@ echo.
 echo [4/4] Menjalankan HTTP server ...
 
 if "!DATA_MODE!"=="SAMPLE" (
-    echo Data yang disajikan: site\sample.data.json ^(DATA CONTOH -- paksa ?sample=1^)
+    echo Data yang disajikan: site\data\sample.data.json ^(DATA CONTOH -- paksa ?sample=1^)
     set "SAMPLE_FLAG=1"
 ) else if "!DATA_MODE!"=="EXISTING" (
-    echo Data yang disajikan: site\data.json ^(DATA ASLI yang sudah ada^)
+    echo Data yang disajikan: site\data\data.json ^(DATA ASLI yang sudah ada^)
     set "SAMPLE_FLAG=0"
 ) else if "!DATA_MODE!"=="BUILD" (
-    echo Data yang disajikan: site\data.json ^(DATA ASLI baru dibangun^)
+    echo Data yang disajikan: site\data\data.json ^(DATA ASLI baru dibangun^)
     set "SAMPLE_FLAG=0"
 ) else if "!SERVE_ONLY!"=="1" (
-    if exist "site\data.json" (
-        echo Data yang disajikan: site\data.json ^(DATA ASLI -- mode serve-only^)
+    if exist "site\data\data.json" (
+        echo Data yang disajikan: site\data\data.json ^(DATA ASLI -- mode serve-only^)
         set "SAMPLE_FLAG=0"
     ) else (
-        echo Data yang disajikan: site\sample.data.json ^(DATA CONTOH / fallback -- mode serve-only^)
+        echo Data yang disajikan: site\data\sample.data.json ^(DATA CONTOH / fallback -- mode serve-only^)
         set "SAMPLE_FLAG=1"
     )
 )
@@ -264,8 +264,8 @@ echo ^"24statsindonesia server^" ^(diminimalkan^).
 echo Tekan tombol apa saja untuk menutup jendela ini; server tetap berjalan.
 echo Untuk berhenti sepenuhnya, tutup juga jendela server terpisahnya.
 echo.
-echo Data asli ^(jika dibangun^): site\data.json
-echo Data contoh ^(tidak terubah^): site\sample.data.json
+echo Data asli ^(jika dibangun^): site\data\data.json
+echo Data contoh ^(tidak terubah^): site\data\sample.data.json
 echo Cache diff per jam: cache\hours\
 echo.
 pause

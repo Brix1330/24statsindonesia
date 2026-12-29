@@ -100,10 +100,11 @@ class SeoRenderTest(unittest.TestCase):
         self.addCleanup(self._tmpdir.cleanup)
         site = Path(self._tmpdir.name) / "site"
         site.mkdir()
+        (site / "data").mkdir()
         (site / "index.html").write_text(INDEX_HTML, encoding="utf-8")
         (site / "robots.txt").write_text(ROBOTS_TXT, encoding="utf-8")
         (site / "sitemap.xml").write_text(SITEMAP_XML, encoding="utf-8")
-        (site / "data.json").write_text(
+        (site / "data" / "data.json").write_text(
             json.dumps({"generated_at": GENERATED_AT}), encoding="utf-8"
         )
         # Arahkan modul ke fixture site/ sementara; env dibersihkan per uji.
@@ -123,7 +124,9 @@ class SeoRenderTest(unittest.TestCase):
         return (Path(sr.SITE) / nama).read_text(encoding="utf-8")
 
     def tulis_data(self, data):
-        (Path(sr.SITE) / "data.json").write_text(json.dumps(data), encoding="utf-8")
+        (Path(sr.SITE) / "data" / "data.json").write_text(
+            json.dumps(data), encoding="utf-8"
+        )
 
     # --- site_url(): presedensi dan normalisasi ---
     def test_site_url_bare_domain_dapat_skema_dan_slash(self):
@@ -369,7 +372,7 @@ class SeoRenderTest(unittest.TestCase):
                 self.assertRegex(nilai, pola_kini)
 
         # data.json hilang sama sekali juga tidak crash.
-        (Path(sr.SITE) / "data.json").unlink()
+        (Path(sr.SITE) / "data" / "data.json").unlink()
         with redirect_stderr(io.StringIO()):
             self.assertRegex(sr.generated_at(), pola_kini)
 

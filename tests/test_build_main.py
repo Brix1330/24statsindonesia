@@ -704,8 +704,8 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
         self._saved_default_out = bs.DEFAULT_OUT
         bs.PROVINCES_FILE = str(self.tmp / "provinces.geojson")
         bs.REGENCIES_FILE = str(self.tmp / "regencies.geojson")
-        bs.DEFAULT_OUT = str(self.tmp / "data.json")
-        self.out_path = self.tmp / "data.json"
+        bs.DEFAULT_OUT = str(self.tmp / "data" / "data.json")
+        self.out_path = self.tmp / "data" / "data.json"
 
     def tearDown(self):
         bs.PROVINCES_FILE = self._saved_prov
@@ -881,7 +881,9 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
 
 
 def _sample():
-    return json.loads((ROOT / "site" / "sample.data.json").read_text(encoding="utf-8"))
+    return json.loads(
+        (ROOT / "site" / "data" / "sample.data.json").read_text(encoding="utf-8")
+    )
 
 
 class TestValidasiPopulatedSections(unittest.TestCase):
@@ -1092,7 +1094,7 @@ class TestCheckOutputMain(unittest.TestCase):
                 self.assertIn("konstanta JSON tidak sah", err)
 
     def test_valid_sample_returns_0(self):
-        path = ROOT / "site" / "sample.data.json"
+        path = ROOT / "site" / "data" / "sample.data.json"
         code, out, _ = self._run(["check_output.py", str(path)])
         self.assertEqual(code, 0)
         self.assertIn("valid", out)

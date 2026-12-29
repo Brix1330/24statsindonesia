@@ -64,10 +64,10 @@ jobs:
       - name: Build data.json
         env:
           OSM_USER_AGENT: "24hoursosmstatsindonesia/2.0 (+https://github.com/${{ github.repository }})"
-        run: uv run build-stats --out site/data.json
+        run: uv run build-stats --out site/data/data.json
 
       - name: Validasi data.json
-        run: uv run check-output site/data.json
+        run: uv run check-output site/data/data.json
 
       # SITE_URL kosong = otomatis https://<owner>.github.io/<repo>/
       # GOOGLE_SITE_VERIFICATION kosong = tag verifikasi tidak diterbitkan
@@ -96,7 +96,7 @@ jobs:
           key: osmstats-${{ github.run_id }}
 
       - name: Remove sample data from production artifact
-        run: rm -f site/sample.data.json
+        run: rm -f site/data/sample.data.json
 
       - uses: actions/configure-pages@v6
 
@@ -108,7 +108,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: data
-          path: site/data.json
+          path: site/data/data.json
           retention-days: 1
 
   deploy:

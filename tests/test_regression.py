@@ -207,7 +207,7 @@ class TestValidasi(unittest.TestCase):
 
     def test_valid_sample_passes(self):
         sample = json.loads(
-            (ROOT / "site" / "sample.data.json").read_text(encoding="utf-8")
+            (ROOT / "site" / "data" / "sample.data.json").read_text(encoding="utf-8")
         )
         self.assertEqual(co.validasi(sample), [])
 

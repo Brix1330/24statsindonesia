@@ -34,7 +34,7 @@ Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis
 # 1. Install dev deps + paket lokal (editable)
 uv sync --locked
 
-# 2. Bangun data asli -> site/data.json (pertama kali ~15–30 menit)
+# 2. Bangun data asli -> site/data/data.json (pertama kali ~15–30 menit)
 uv run build-stats
 
 # 3. Stempel SEO URL (hanya artefak Pages)
@@ -89,13 +89,13 @@ Buka `http://127.0.0.1:8000/` atau `http://127.0.0.1:8000/?sample=1` untuk data 
 ## Cara kerja
 
 1. GitHub Actions menjalankan `uv run build-stats` setiap jam (menit ke-23 UTC; Python 3.14, hanya pustaka standar).
-2. Skrip itu mengambil berbagai sumber lalu menulis hasilnya ke `site/data.json`:
+2. Skrip itu mengambil berbagai sumber lalu menulis hasilnya ke `site/data/data.json`:
    - changeset yang menyentuh kotak Indonesia dari OSM API;
    - replikasi diff per jam untuk tag dan jumlah created/modified/deleted;
    - profil pengguna, Osmose, forum Discourse, Notes;
    - Tasking Manager dan daftar edit terorganisir.
 3. `uv run seo-render` menstempel `{{SITE_URL}}` di `site/index.html`, `site/robots.txt`, dan `site/sitemap.xml` (termasuk menyegarkan `<lastmod>` sitemap dari `generated_at`). Mengisi token Google Search Console ke `<meta name="google-site-verification">` bila variable `GOOGLE_SITE_VERIFICATION` diisi (bila kosong, baris meta dihapus). Placeholder tetap disimpan di repo; hasil stempel hanya hidup di artefak Pages.
-4. Folder `site/` diunggah sebagai artefak GitHub Pages. Sisi browser, `site/index.html` adalah kerangka halaman; `site/app.js` (dengan `site/styles.css`) mengambil `data.json` dan menggambar peta, grafik, dan tabel. Jika `data.json` tidak tersedia, halaman memakai `site/sample.data.json` sebagai cadangan. `?sample=1` selalu memaksa data contoh (dengan banner "data contoh").
+4. Folder `site/` diunggah sebagai artefak GitHub Pages. Sisi browser, `site/index.html` adalah kerangka halaman; `site/js/app.js` (dengan `site/css/styles.css`) mengambil `data.json` dan menggambar peta, grafik, dan tabel. Jika `data.json` tidak tersedia, halaman memakai `site/data/sample.data.json` sebagai cadangan. `?sample=1` selalu memaksa data contoh (dengan banner "data contoh").
 
 Folder `cache/` (disimpan dengan actions/cache di CI) berisi ringkasan diff per jam, batas provinsi (`provinces.geojson`) dan kabupaten/kota (`regencies.geojson`, ±11 MB, diunduh sekali), snapshot Osmose, dan riwayat tren: supaya tiap jam hanya memproses satu file diff baru. Build berhenti jika lebih dari 20% chunk data pengguna gagal diambil, agar data parsial tidak terbit diam-diam.
 
@@ -119,15 +119,15 @@ Syarat: [uv](https://docs.astral.sh/uv/) (>= 0.14) dan Python 3.14+. Hanya pusta
 
 ```bash
 uv sync --locked                      # pasang dev deps + paket lokal (editable)
-uv run build-stats                    # bangun data asli -> site/data.json (opsional, proses pertama ~15-30 menit)
+uv run build-stats                    # bangun data asli -> site/data/data.json (opsional, proses pertama ~15-30 menit)
 uv run seo-render                     # stempel SEO URL (hanya artefak Pages)
-uv run check-output site/data.json    # validasi data.json
+uv run check-output site/data/data.json    # validasi data.json
 uv run monthly-top3 --month 2026-12   # agregasi Top 3 Mapper -> monthly-out/
 uv run telegram-summary               # ringkasan Telegram (jika secret diisi)
 uv run python -m http.server 8000 --bind 127.0.0.1 --directory site
 ```
 
-Buka `http://127.0.0.1:8000/`: atau `http://127.0.0.1:8000/?sample=1` untuk memakai data contoh tanpa build. `site/sample.data.json` adalah data contoh untuk melihat tampilan; `site/data.json` adalah output build yang dibuat ulang oleh workflow di CI.
+Buka `http://127.0.0.1:8000/`: atau `http://127.0.0.1:8000/?sample=1` untuk memakai data contoh tanpa build. `site/data/sample.data.json` adalah data contoh untuk melihat tampilan; `site/data/data.json` adalah output build yang dibuat ulang oleh workflow di CI.
 
 ## Deploy (fork)
 
@@ -182,7 +182,7 @@ Halaman juga responsif di ponsel:
 .github/workflows/monthly-top3.yml      # rilis Top 3 Mapper bulanan (tanggal 1, 12.23 WIB)
 config/organised_editing.json           # daftar tim edit terorganisir
 src/osmstatsindonesia/__init__.py       # paket lokal: ROOT + semua modul entri
-src/osmstatsindonesia/build_stats.py    # pengambil & pengolah semua data -> site/data.json (+ potret harian bulanan)
+src/osmstatsindonesia/build_stats.py    # pengambil & pengolah semua data -> site/data/data.json (+ potret harian bulanan)
 src/osmstatsindonesia/monthly_top3.py   # agregasi Top 3 Mapper -> top3.html, notes.md, top3.json
 src/osmstatsindonesia/seo_render.py     # stempel SITE_URL & verifikasi Google ke index/robots/sitemap (hanya di artefak Pages)
 src/osmstatsindonesia/telegram_summary.py  # ringkasan harian Telegram (opsional)
@@ -192,9 +192,9 @@ pyproject.toml                          # konfigurasi paket & 5 console script (
 assets/top3-template.html               # template poster 1080x1080 (token {{...}} diisi monthly_top3.py)
 assets/top3-map-bg.jpg                  # peta latar poster (opacity rendah)
 site/index.html                         # kerangka halaman
-site/app.js                             # fetch data.json (fallback sample) & render UI/peta
-site/styles.css                         # gaya halaman
-site/sample.data.json                   # data contoh untuk pratinjau lokal
+site/js/app.js                             # fetch data.json (fallback sample) & render UI/peta
+site/css/styles.css                         # gaya halaman
+site/data/sample.data.json                   # data contoh untuk pratinjau lokal
 run-local.bat                           # launcher server lokal Windows
 run-top3.bat                            # launcher Top 3 Mapper lokal Windows
 cache/                                  # ringkasan diff, batas provinsi, snapshot Osmose, riwayat tren

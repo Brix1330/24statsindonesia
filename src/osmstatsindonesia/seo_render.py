@@ -92,7 +92,7 @@ def dari_remote_origin():
 def generated_at():
     alasan = ""
     try:
-        with open(os.path.join(SITE, "data.json"), encoding="utf-8") as f:
+        with open(os.path.join(SITE, "data", "data.json"), encoding="utf-8") as f:
             nilai = json.load(f).get("generated_at")
         # Hanya terima string waktu ISO; nilai lain jatuh ke waktu kini agar
         # tidak menyuntik markup ke dalam <lastmod> sitemap.

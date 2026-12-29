@@ -514,7 +514,7 @@ def main(argv=None):
     if len(argv) > 2:
         print("pemakaian: check_output.py [path-data.json]", file=sys.stderr)
         return 1
-    path = argv[1] if len(argv) == 2 else "site/data.json"
+    path = argv[1] if len(argv) == 2 else "site/data/data.json"
 
     try:
         with open(path, encoding="utf-8") as f:

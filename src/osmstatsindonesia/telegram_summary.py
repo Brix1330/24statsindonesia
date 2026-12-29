@@ -22,7 +22,7 @@ from datetime import UTC, datetime
 
 from osmstatsindonesia import ROOT
 
-DATA = os.path.join(ROOT, "site", "data.json")
+DATA = os.path.join(ROOT, "site", "data", "data.json")
 
 
 def _is_number(n):

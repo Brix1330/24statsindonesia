@@ -9,7 +9,7 @@ cache/
 
 # Environment
 .env
-site/data.json
+site/data/data.json
 monthly-out/
 
 # Node.js / tooling
