@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "osmstatsindonesia"
-version = "1.0.0"
+version = "2.0.0"
 description = "Dashboard aktivitas OpenStreetMap Indonesia dalam 24 jam terakhir"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -18,7 +18,11 @@ seo-render = "osmstatsindonesia.seo_render:main"
 telegram-summary = "osmstatsindonesia.telegram_summary:main"
 
 [dependency-groups]
-dev = ["ruff", "pyright==1.1.414"]
+dev = [
+    "pytest>=9.2.0",
+    "ruff",
+    "ty",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/osmstatsindonesia"]
@@ -34,5 +38,11 @@ select = ["E", "F", "W", "UP", "I", "B", "BLE", "RUF100"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
-# Suite uji memakai assert, fixture panjang, dan impor terlambat setelah sys.path shim.
-"tests/**" = ["BLE001", "S101", "S112"]
+# Suite uji memakai assert dan tangkapan pengecualian luas di fixture.
+"tests/**" = ["BLE001"]
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.src]
+exclude = ["tests/**"]

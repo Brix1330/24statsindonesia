@@ -1,0 +1,6 @@
+{
+  "name": "osmstatsindonesia",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Dashboard aktivitas OpenStreetMap Indonesia dalam 24 jam terakhir"
+}

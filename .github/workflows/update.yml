@@ -2,8 +2,8 @@ name: Update statistik 24 jam
 
 on:
   schedule:
-    - cron: "23 * * * *"   # setiap jam, menit ke-23 (UTC)
-  workflow_dispatch:         # bisa dijalankan manual dari tab Actions
+    - cron: "23 * * * *" # setiap jam, menit ke-23 (UTC)
+  workflow_dispatch: # bisa dijalankan manual dari tab Actions
     inputs:
       kirim_telegram:
         description: "Kirim ringkasan ke Telegram sekarang"
@@ -33,30 +33,26 @@ jobs:
         with:
           python-version: "3.14"
 
+      - uses: biomejs/setup-biome@v2
+        with:
+          version: "2.6.12"
+
       - name: Install deps + editable package
         run: uv sync --locked
 
-      - name: Cek sintaks
-        run: |
-          uv run python -m py_compile src/osmstatsindonesia/build_stats.py src/osmstatsindonesia/seo_render.py src/osmstatsindonesia/telegram_summary.py src/osmstatsindonesia/check_output.py src/osmstatsindonesia/monthly_top3.py
-          node --check site/app.js
-
-      # Lint + cek tipe hanya alat dev (runtime tetap stdlib saja, AGENTS.md).
-      # Pyright via npm: wrapper pip 1.1.404 memberi false-positive pada kode
-      # tanpa anotasi; paket npm 1.1.414 terverifikasi 0 error di repo ini.
-      - name: Lint Ruff + cek tipe Pyright
+      - name: Lint Ruff + cek tipe ty
         run: |
           uv run ruff check .
           uv run ruff format --check .
-          uv run pyright
+          uv run ty check
 
-      # Uji regresi lokal (stdlib saja) sebelum build diabaikan-di-CI
-      - name: Uji regresi
-        run: uv run python -B -m unittest discover -s tests -v
+      - name: Lint CSS/JS/HTML (Biome)
+        run: biome check .
 
-      # Uji JS memakai node:test bawaan (tanpa dependensi)
-      - name: Uji JS
-        run: node --test "tests/js/*.test.js"
+      - name: Uji Python & JS
+        run: |
+          uv run pytest
+          node --test "tests/js/*.test.js"
 
       - name: Restore cache
         uses: actions/cache/restore@v6
@@ -67,7 +63,7 @@ jobs:
 
       - name: Build data.json
         env:
-          OSM_USER_AGENT: "24hoursosmstatsindonesia/1.0 (+https://github.com/${{ github.repository }})"
+          OSM_USER_AGENT: "24hoursosmstatsindonesia/2.0 (+https://github.com/${{ github.repository }})"
         run: uv run build-stats --out site/data.json
 
       - name: Validasi data.json
@@ -81,12 +77,26 @@ jobs:
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
         run: uv run seo-render
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "20"
+
+      - name: Install node-minify compressors
+        run: npm install --no-save @node-minify/core@latest @node-minify/oxc@latest @node-minify/lightningcss@latest @node-minify/minify-html@latest
+
+      - name: Minify site assets (oxc, lightningcss, minify-html)
+        run: node scripts/minify-site.mjs
+
       - name: Save cache
         if: success()
         uses: actions/cache/save@v6
         with:
           path: cache
           key: osmstats-${{ github.run_id }}
+
+      - name: Remove sample data from production artifact
+        run: rm -f site/sample.data.json
 
       - uses: actions/configure-pages@v6
 
@@ -125,7 +135,7 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       SITE_URL: ${{ vars.SITE_URL }}
-      TELEGRAM_HOUR_UTC: "0"   # 0 UTC = sekitar 07.23 WIB
+      TELEGRAM_HOUR_UTC: "0" # 0 UTC = sekitar 07.23 WIB
       FORCE_TELEGRAM: ${{ inputs.kirim_telegram && '1' || '0' }}
     steps:
       - uses: actions/checkout@v7

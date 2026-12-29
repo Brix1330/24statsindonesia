@@ -1,13 +1,19 @@
+# Python
 __pycache__/
 *.pyc
 cache/
-# Generated output (real data); sample.data.json is the tracked sample
-site/data.json
-monthly-out/
 .venv/
-.env
-# Python tool caches
 .pytest_cache/
 .ruff_cache/
-# Benchmark output
 .benchmarks/
+
+# Environment
+.env
+site/data.json
+monthly-out/
+
+# Node.js / tooling
+node_modules/
+package-lock.json
+.playwright-cli/
+
