@@ -1,8 +1,62 @@
 # 24 jam OSM Indonesia
 
+[![Build](https://img.shields.io/github/actions/workflow/status/brix1330/24statsindonesia/update.yml?label=build)](https://github.com/brix1330/24statsindonesia/actions/workflows/update.yml)
+[![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue)](https://www.python.org/)
+[![uv](https://img.shields.io/badge/uv-0.14+-green)](https://docs.astral.sh/uv/)
+[![GitHub Pages](https://img.shields.io/badge/pages-live-brightgreen)](https://brix1330.github.io/24statsindonesia/)
+
 Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis setiap jam oleh GitHub Actions dan ditampilkan lewat GitHub Pages.
 
-![Tampilan desktop](assets/readme/hero-desktop.png)
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-desktop-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/hero-desktop-light.png">
+    <img alt="Tampilan desktop" src="assets/readme/hero-desktop-light.png" width="100%">
+  </picture>
+  <p><sub><i>Antarmuka desktop</i></sub></p>
+</div>
+
+<details>
+  <summary>Lihat pratinjau mode tampilan lainnya</summary>
+  <br>
+  <div align="center">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-desktop-light.png">
+      <source media="(prefers-color-scheme: light)" srcset="assets/readme/hero-desktop-dark.png">
+      <img alt="Tampilan desktop mode lainnya" src="assets/readme/hero-desktop-dark.png" width="100%">
+    </picture>
+  </div>
+</details>
+
+## Quick start
+
+```bash
+# 1. Install dev deps + paket lokal (editable)
+uv sync --locked
+
+# 2. Bangun data asli -> site/data.json (pertama kali ~15–30 menit)
+uv run build-stats
+
+# 3. Stempel SEO URL (hanya artefak Pages)
+uv run seo-render
+
+# 4. Sajikan secara lokal
+uv run python -m http.server 8000 --bind 127.0.0.1 --directory site
+```
+
+Buka `http://127.0.0.1:8000/` atau `http://127.0.0.1:8000/?sample=1` untuk data contoh (dengan banner "data contoh").
+
+## Daftar isi
+
+- [Fitur](#fitur)
+- [Cara kerja](#cara-kerja)
+- [Menjalankan lokal](#menjalankan-lokal)
+- [Deploy (fork)](#deploy-fork)
+- [Konfigurasi](#konfigurasi)
+- [Penghargaan Top 3 Mapper bulanan](#penghargaan-top-3-mapper-bulanan)
+- [Struktur repo](#struktur-repo)
+- [Metodologi & batasan](#metodologi-batasan)
+- [Atribusi & lisensi data](#atribusi--lisensi-data)
 
 ## Fitur
 
@@ -15,27 +69,33 @@ Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis
 - **Jam paling sibuk (WIB)** dan **tren 7 hari**: dari waktu changeset dan riwayat harian yang disimpan di cache.
 - **Tag paling banyak disentuh** (15 teratas): dari replikasi diff per jam.
 - **Editor yang dipakai** dan **kampanye/hashtag**: dari tag `created_by`, `hashtags`, dan teks komentar changeset.
-- **Proyek Tasking Manager**: proyek HOT *Published* untuk Indonesia yang terakhir diperbarui (10 teratas).
+- **Proyek Tasking Manager**: proyek HOT _Published_ untuk Indonesia yang terakhir diperbarui (10 teratas).
 
 ### Komunitas
 
-- **Mapper baru**: akun berumur kurang dari 30 hari yang mengedit dalam 24 jam terakhir, lengkap dengan tombol **Sapa** untuk mengirim pesan sambutan di OSM.
+- **Mapper baru**: akun berumur kurang dari 1 hari (24 jam, atur via env `NEW_MAPPER_DAYS`) yang mengedit dalam 24 jam terakhir, lengkap dengan tombol **Sapa** untuk mengirim pesan sambutan di OSM.
 - **Diskusi changeset**: changeset dalam jendela 24 jam yang memiliki komentar.
 - **Topik forum OSM**: topik aktif di kategori Indonesia, ditambah hasil pencarian "indonesia" di kategori lain.
-- **Edit terorganisir**: kontribusi tim yang terdaftar di `config/organised_editing.json`. Kotak ini hanya muncul setelah ada tim nyata yang diisi (kunci yang diawali `_` diabaikan); di data contoh kotak ini ditampilkan sebagai pratinjau.
+- **Edit terorganisir**: kontribusi tim yang terdaftar di `config/organised_editing.json`.
+  - Kotak ini hanya muncul setelah ada tim nyata yang diisi (kunci yang diawali `_` diabaikan).
+  - Di data contoh, kotak ini ditampilkan sebagai pratinjau.
 
 ### Kualitas data
 
-- **Changeset yang perlu dicek**: ditandai dengan aturan sederhana (lihat [Metodologi & batasan](#metodologi--batasan)); tanda ini petunjuk untuk dilihat, bukan tuduhan.
+- **Changeset yang perlu dicek**: ditandai dengan aturan sederhana (lihat [Metodologi & batasan](#metodologi-batasan)); tanda ini petunjuk untuk dilihat, bukan tuduhan.
 - **Catatan peta (Notes)**: catatan yang dibuka dan diselesaikan dalam 24 jam terakhir.
 - **Issue Osmose**: warning terbuka per level (major/normal/minor), dibandingkan dengan snapshot sekitar 24 jam lalu.
 
 ## Cara kerja
 
 1. GitHub Actions menjalankan `uv run build-stats` setiap jam (menit ke-23 UTC; Python 3.14, hanya pustaka standar).
-2. Skrip itu mengambil changeset yang menyentuh kotak Indonesia dari OSM API, replikasi diff per jam untuk tag dan jumlah created/modified/deleted, profil pengguna, Osmose, forum Discourse, Notes, Tasking Manager, daftar edit terorganisir, lalu menulis hasilnya ke `site/data.json`.
-3. `uv run seo-render` menstempel `{{SITE_URL}}` di `site/index.html`, `site/robots.txt`, dan `site/sitemap.xml` (termasuk menyegarkan `<lastmod>` sitemap dari `generated_at`), serta mengisi token Google Search Console ke `<meta name="google-site-verification">` bila variable `GOOGLE_SITE_VERIFICATION` diisi (bila kosong, baris meta dihapus). Placeholder tetap disimpan di repo; hasil stempel hanya hidup di artefak Pages.
-4. Folder `site/` diunggah sebagai artefak GitHub Pages. Sisi browser, `site/index.html` adalah kerangka halaman, sedangkan `site/app.js` (dengan `site/styles.css`) yang mengambil `data.json` dan menggambar peta, grafik, dan tabel. Jika `data.json` tidak tersedia, halaman memakai `site/sample.data.json` sebagai cadangan, dan `?sample=1` selalu memaksa data contoh (dengan banner "data contoh").
+2. Skrip itu mengambil berbagai sumber lalu menulis hasilnya ke `site/data.json`:
+   - changeset yang menyentuh kotak Indonesia dari OSM API;
+   - replikasi diff per jam untuk tag dan jumlah created/modified/deleted;
+   - profil pengguna, Osmose, forum Discourse, Notes;
+   - Tasking Manager dan daftar edit terorganisir.
+3. `uv run seo-render` menstempel `{{SITE_URL}}` di `site/index.html`, `site/robots.txt`, dan `site/sitemap.xml` (termasuk menyegarkan `<lastmod>` sitemap dari `generated_at`). Mengisi token Google Search Console ke `<meta name="google-site-verification">` bila variable `GOOGLE_SITE_VERIFICATION` diisi (bila kosong, baris meta dihapus). Placeholder tetap disimpan di repo; hasil stempel hanya hidup di artefak Pages.
+4. Folder `site/` diunggah sebagai artefak GitHub Pages. Sisi browser, `site/index.html` adalah kerangka halaman; `site/app.js` (dengan `site/styles.css`) mengambil `data.json` dan menggambar peta, grafik, dan tabel. Jika `data.json` tidak tersedia, halaman memakai `site/sample.data.json` sebagai cadangan. `?sample=1` selalu memaksa data contoh (dengan banner "data contoh").
 
 Folder `cache/` (disimpan dengan actions/cache di CI) berisi ringkasan diff per jam, batas provinsi (`provinces.geojson`) dan kabupaten/kota (`regencies.geojson`, ±11 MB, diunduh sekali), snapshot Osmose, dan riwayat tren: supaya tiap jam hanya memproses satu file diff baru. Build berhenti jika lebih dari 20% chunk data pengguna gagal diambil, agar data parsial tidak terbit diam-diam.
 
@@ -71,28 +131,31 @@ Buka `http://127.0.0.1:8000/`: atau `http://127.0.0.1:8000/?sample=1` untuk mema
 
 ## Deploy (fork)
 
-1. Fork/clone repo ini ke akun GitHub Anda.
-2. Buka **Settings → Pages**, pada **Source** pilih **GitHub Actions**.
-3. Buka tab **Actions**, pilih workflow **Update statistik 24 jam**, klik **Run workflow**.
-4. Jalan pertama butuh sekitar 15–30 menit karena harus memproses 25 file diff. Setelah itu tiap jam cukup beberapa menit.
-5. Website ada di `https://<username>.github.io/<repo>/` (untuk repo ini: https://brix1330.github.io/24statsindonesia/).
+- [ ] Fork/clone repo ini ke akun GitHub Anda.
+- [ ] Buka **Settings → Pages**, pada **Source** pilih **GitHub Actions**.
+- [ ] Buka tab **Actions**, pilih workflow **Update statistik 24 jam**, klik **Run workflow**.
+- [ ] Jalan pertama butuh sekitar 15–30 menit karena harus memproses 25 file diff. Setelah itu tiap jam cukup beberapa menit.
+- [ ] Website ada di `https://<username>.github.io/<repo>/` (untuk repo ini: https://brix1330.github.io/24statsindonesia/).
 
 ## Konfigurasi
 
-| Item | Isi / catatan |
-|---|---|
-| `config/organised_editing.json` | `{"Nama Tim": ["user1", "user2"]}`: nama tim dan username OSM anggotanya. Kunci yang diawali `_` diabaikan. Daftar resmi ada di wiki OSM *Organised Editing/Activities*. |
-| Secret `TELEGRAM_BOT_TOKEN` | Token bot dari @BotFather (opsional; kosong = ringkasan Telegram dilewati). |
-| Secret `TELEGRAM_CHAT_ID` | `@namachannel` (channel publik) atau ID angka grup, misalnya `-1001234567890`. |
-| Variable `SITE_URL` | Opsional, untuk domain khusus. Kosong = otomatis `https://<owner>.github.io/<repo>/`. |
-| Variable `GOOGLE_SITE_VERIFICATION` | Opsional, token `<meta name="google-site-verification">` dari Google Search Console (Settings → Secrets and variables → Actions → Variables, bukan Secrets — token ini memang tampil publik di HTML). Kosong = tag tidak diterbitkan. Isi dengan token milik Anda sendiri per fork; jangan menaruh token situs lain. Lokal: set env ini sebelum menjalankan `uv run seo-render`. |
-| Konstanta di `src/osmstatsindonesia/build_stats.py` | `NEW_MAPPER_DAYS` (bawaan 30) dan `MAX_CHANGESET_SPAN_DEG` (bawaan 5). |
+<details>
+<summary>Klik untuk melihat detail konfigurasi</summary>
+
+- **`config/organised_editing.json`** — `{"Nama Tim": ["user1", "user2"]}`: nama tim dan username OSM anggotanya. Kunci yang diawali `_` diabaikan. Daftar resmi ada di wiki OSM _Organised Editing/Activities_.
+- **Secret `TELEGRAM_BOT_TOKEN`** — Token bot dari @BotFather (opsional; kosong = ringkasan Telegram dilewati).
+- **Secret `TELEGRAM_CHAT_ID`** — `@namachannel` (channel publik) atau ID angka grup, misalnya `-1001234567890`.
+- **Variable `SITE_URL`** — Opsional, untuk domain khusus. Kosong = otomatis `https://<owner>.github.io/<repo>/`.
+- **Variable `GOOGLE_SITE_VERIFICATION`** — Opsional, token `<meta name="google-site-verification">` dari Google Search Console (Settings → Secrets and variables → Actions → Variables, bukan Secrets — token ini memang tampil publik di HTML). Kosong = tag tidak diterbitkan. Isi dengan token milik Anda sendiri per fork; jangan menaruh token situs lain. Lokal: set env ini sebelum menjalankan `uv run seo-render`.
+- **Konstanta di `src/osmstatsindonesia/build_stats.py`** — `NEW_MAPPER_DAYS` (bawaan 1; dapat diatur via env `NEW_MAPPER_DAYS`) dan `MAX_CHANGESET_SPAN_DEG` (bawaan 5).
 
 Ringkasan Telegram dikirim sekali sehari sekitar pukul 07.23 WIB (run terjadwal pukul 00.23 UTC); pesan diberi label ringkasan otomatis. Untuk mencoba langsung, buka tab Actions, pilih **Run workflow**, centang **Kirim ringkasan ke Telegram sekarang**. Token tidak pernah tertulis di kode.
 
+</details>
+
 ## Penghargaan Top 3 Mapper bulanan
 
-Setiap tanggal 1 pukul 12.23 WIB, workflow **Top 3 Mapper bulanan (Rilis)** menerbitkan gambar peringkat (`top3-mapper-YYYY-MM.png`, 1080×1080) sebagai aset rilis GitHub `top-mapper-YYYY-MM` berjudul *Top 3 Mapper {Bulan Tahun}*, lengkap dengan badan rilis berisi tabel peringkat dan metodologi. Workflow hanya memulihkan cache (tidak menulis), memakai runner standar (gratis di repo publik), dan izin `contents: write` hanya pada job penerbitan.
+Setiap tanggal 1 pukul 12.23 WIB, workflow **Top 3 Mapper bulanan (Rilis)** menerbitkan gambar peringkat (`top3-mapper-YYYY-MM.png`, 1080×1080) sebagai aset rilis GitHub `top-mapper-YYYY-MM` berjudul _Top 3 Mapper {Bulan Tahun}_, lengkap dengan badan rilis berisi tabel peringkat dan metodologi. Workflow hanya memulihkan cache (tidak menulis), memakai runner standar (gratis di repo publik), dan izin `contents: write` hanya pada job penerbitan.
 
 Sumber datanya adalah potret per-user harian (`cache/monthly/YYYY-MM-DD.json`) yang ditulis `build_stats.py` sekali sehari pada run 00 WIB (catch-up 01 WIB) untuk hari kalender WIB sebelumnya, dengan gerbang kelengkapan: lebih dari 2 hari hilang dalam satu bulan membatalkan penerbitan. Setiap potret diatribusikan per hari kalender WIB dari timestamp elemennya — elemen 00:01 WIB masuk hari barunya, tidak ada geseran jendela maupun hitung ganda. Untuk mencoba tanpa menerbitkan, buka tab Actions, pilih workflow ini, centang **Dry-run**.
 
@@ -102,50 +165,78 @@ Contoh tampilan poster (data contoh, bukan pemenang nyata):
 
 Halaman juga responsif di ponsel:
 
-<p><img src="assets/readme/hero-mobile.png" alt="Tampilan mobile" width="300"></p>
+<div align="center">
+  <img src="assets/readme/hero-mobile-light.png" alt="Tampilan mobile mode terang" width="300" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/readme/hero-mobile-dark.png" alt="Tampilan mobile mode gelap" width="300" />
+  <p><sub><i>Antarmuka ponsel</i></sub></p>
+</div>
 
 ## Struktur repo
 
+<details>
+<summary>Klik untuk melihat struktur file</summary>
+
 ```
-.github/workflows/update.yml   # jadwal tiap jam, build, SEO stamp, deploy Pages, Telegram
-.github/workflows/monthly-top3.yml # rilis Top 3 Mapper bulanan (tanggal 1, 12.23 WIB)
-config/organised_editing.json  # daftar tim edit terorganisir
-src/osmstatsindonesia/__init__.py  # paket lokal: ROOT + semua modul entri
-src/osmstatsindonesia/build_stats.py  # pengambil & pengolah semua data -> site/data.json (+ potret harian bulanan)
-src/osmstatsindonesia/monthly_top3.py  # agregasi Top 3 Mapper -> top3.html, notes.md, top3.json
-src/osmstatsindonesia/seo_render.py  # stempel SITE_URL & verifikasi Google ke index/robots/sitemap (hanya di artefak Pages)
+.github/workflows/update.yml            # jadwal tiap jam, build, SEO stamp, deploy Pages, Telegram
+.github/workflows/monthly-top3.yml      # rilis Top 3 Mapper bulanan (tanggal 1, 12.23 WIB)
+config/organised_editing.json           # daftar tim edit terorganisir
+src/osmstatsindonesia/__init__.py       # paket lokal: ROOT + semua modul entri
+src/osmstatsindonesia/build_stats.py    # pengambil & pengolah semua data -> site/data.json (+ potret harian bulanan)
+src/osmstatsindonesia/monthly_top3.py   # agregasi Top 3 Mapper -> top3.html, notes.md, top3.json
+src/osmstatsindonesia/seo_render.py     # stempel SITE_URL & verifikasi Google ke index/robots/sitemap (hanya di artefak Pages)
 src/osmstatsindonesia/telegram_summary.py  # ringkasan harian Telegram (opsional)
-src/osmstatsindonesia/check_output.py  # validasi JSON hasil build
-pyproject.toml                # konfigurasi paket & 5 console script (hatchling + uv)
-.python-version               # Python 3.14
-assets/top3-template.html      # template poster 1080x1080 (token {{...}} diisi monthly_top3.py)
-assets/top3-map-bg.jpg         # peta latar poster (opacity rendah)
-site/index.html                # kerangka halaman
-site/app.js                    # fetch data.json (fallback sample) & render UI/peta
-site/styles.css                # gaya halaman
-site/sample.data.json          # data contoh untuk pratinjau lokal
-run-local.bat                  # launcher server lokal Windows
-run-top3.bat                   # launcher Top 3 Mapper lokal Windows
-cache/                         # ringkasan diff, batas provinsi, snapshot Osmose, riwayat tren
+src/osmstatsindonesia/check_output.py   # validasi JSON hasil build
+pyproject.toml                          # konfigurasi paket & 5 console script (hatchling + uv)
+.python-version                         # Python 3.14
+assets/top3-template.html               # template poster 1080x1080 (token {{...}} diisi monthly_top3.py)
+assets/top3-map-bg.jpg                  # peta latar poster (opacity rendah)
+site/index.html                         # kerangka halaman
+site/app.js                             # fetch data.json (fallback sample) & render UI/peta
+site/styles.css                         # gaya halaman
+site/sample.data.json                   # data contoh untuk pratinjau lokal
+run-local.bat                           # launcher server lokal Windows
+run-top3.bat                            # launcher Top 3 Mapper lokal Windows
+cache/                                  # ringkasan diff, batas provinsi, snapshot Osmose, riwayat tren
 ```
 
+</details>
+
 ## Metodologi & batasan
+
+<details>
+<summary>Klik untuk melihat detail metodologi</summary>
+
+### Geografis
 
 - **Provinsi** ditentukan dari titik tengah kotak (bbox) changeset yang dicocokkan ke poligon provinsi geoBoundaries. Changeset dengan bentang lebih dari 5° pada sumbu mana pun dilewati, dan changeset yang titik tengahnya jatuh di luar semua poligon provinsi tidak dihitung: keduanya biasanya edit massal lintas wilayah atau di laut.
 - **Batas provinsi** menggunakan data dari geoBoundaries (cache/provinces.geojson), yang secara bawaan hanya mencakup 34 provinsi (sebelum pemekaran Papua).
 - **Kabupaten/kota** ditentukan dengan cara yang sama dari titik tengah bbox changeset yang dicocokkan ke poligon ADM2 geoBoundaries (519 unit: 420 kabupaten, 99 kota; nama kabupaten ditulis dengan awalan «Kab.»). DKI Jakarta terbagi menjadi lima kota administrasi, jadi tidak muncul sebagai satu entri «Kota Jakarta». Changeset yang titik tengahnya jatuh di luar semua poligon ADM2 tersederhanakan tidak masuk hitungan kartu ini, meskipun tetap terhitung pada provinsinya.
+
+### Data changeset & tag
+
 - **Tag "disentuh"** dihitung dari semua tag pada elemen yang dibuat atau diubah. Diff OSM tidak menyimpan versi sebelumnya, jadi tag yang tidak berubah pada elemen yang dimodifikasi ikut terhitung.
 - **Created/modified/deleted** hanya untuk changeset kandidat dalam jendela 24 jam yang aktivitasnya masih tercatat di ringkasan diff setelah awal jendela.
-- **Issue Osmose** bukan per 24 jam secara langsung. Website membandingkan jumlah issue terbuka sekarang dengan snapshot sekitar 24 jam lalu. Perbandingan ini baru muncul setelah situs berjalan satu hari. Osmose juga tidak memperbarui setiap provinsi setiap jam, dan kegagalan pada satu level diteruskan sebagai data parsial (terutama level 1/major patut diperhatikan di log build).
-- **New mapper** = akun yang dibuat dalam 30 hari terakhir (`NEW_MAPPER_DAYS`) **dan** mengedit di Indonesia dalam 24 jam terakhir: bukan semua akun baru Indonesia.
-- **Diskusi** = changeset dalam jendela 24 jam yang punya komentar. Komentar baru pada changeset lama tidak terhitung.
 - **Changeset yang perlu dicek** hanya ditandai dengan aturan sederhana: penghapusan ≥500 objek, atau penghapusan ≥100 objek sekaligus lebih dari separuh isi changeset, atau akun baru dengan ≥500 perubahan. Tanda ini bukan tuduhan, hanya petunjuk untuk dilihat.
-- **Forum** = topik kategori Communities > Indonesia yang aktif dalam 24 jam, ditambah topik yang menyebut "indonesia" di kategori lain.
+
+### Issue, catatan, & kualitas
+
+- **Issue Osmose** bukan per 24 jam secara langsung. Website membandingkan jumlah issue terbuka sekarang dengan snapshot sekitar 24 jam lalu. Perbandingan ini baru muncul setelah situs berjalan satu hari. Osmose juga tidak memperbarui setiap provinsi setiap jam, dan kegagalan pada satu level diteruskan sebagai data parsial (terutama level 1/major patut diperhatikan di log build).
+- **New mapper** = akun yang dibuat dalam `NEW_MAPPER_DAYS` hari terakhir (bawaan 1 = 24 jam) **dan** mengedit di Indonesia dalam 24 jam terakhir: bukan semua akun baru Indonesia.
+- **Diskusi** = changeset dalam jendela 24 jam yang punya komentar. Komentar baru pada changeset lama tidak terhitung.
 - **Notes** = catatan dengan `date_created` (dibuka) atau `closed_at` (diselesaikan) dalam 24 jam terakhir. Lokasi yang ditampilkan adalah kabupaten/kota (ADM2) dari koordinat catatan; bila titiknya jatuh di luar poligon ADM2 tersederhanakan (atau batas ADM2 tidak tersedia), provinsi ditampilkan sebagai cadangan.
-- **Tasking Manager** = proyek *Published* untuk Indonesia, diurutkan dari yang terakhir diperbarui. Alamat API-nya bisa berubah (ada dua host cadangan); kalau tidak tersambung, kotaknya menampilkan pesan dan bagian lain tetap jalan.
+- **Tasking Manager** = proyek _Published_ untuk Indonesia, diurutkan dari yang terakhir diperbarui. Alamat API-nya bisa berubah (ada dua host cadangan); kalau tidak tersambung, kotaknya menampilkan pesan dan bagian lain tetap jalan.
 - **Tren 7 hari** baru terisi setelah situs berjalan beberapa hari, karena riwayat mulai dicatat sejak fitur ini dipasang dan entri diambil dari titik terdekat (toleransi ±4 jam). Hari yang terlewat selama jendela 7 hari terakhir tetap ditampilkan sebagai slot kosong, bukan menghilangkan kolom dari grafik.
+
+### Jadwal
+
 - Jadwal GitHub Actions bisa terlambat beberapa menit saat server GitHub sibuk. Workflow terjadwal juga berhenti otomatis kalau repo tidak ada aktivitas selama 60 hari.
+
+</details>
 
 ## Atribusi & lisensi data
 
-Data © kontributor OpenStreetMap (ODbL). Issue dari Osmose. Batas provinsi dan kabupaten/kota dari geoBoundaries (CC BY 4.0). Proyek Tasking Manager dari HOT.
+- **OpenStreetMap (ODbL)** — data © kontributor OpenStreetMap.
+- **Osmose** — issue.
+- **geoBoundaries (CC BY 4.0)** — batas provinsi dan kabupaten/kota.
+- **HOT** — proyek Tasking Manager.
