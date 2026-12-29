@@ -63,8 +63,7 @@ class _Collector(HTMLParser):
             self._open_button = {"attrs": a, "text": []}
         elif tag == "i" and "data-lucide" in a:
             self.lucide_icons.append(a)
-        elif tag == "svg" and "icon" in (a.get("class") or "").split():
-            # Ikon inline (pengganti runtime Lucide): dekoratif, wajib aria-hidden
+        elif tag == "svg":
             self.lucide_icons.append(a)
         elif tag == "img":
             self.images.append(a)

@@ -219,6 +219,14 @@ def main():
     sitemap = sitemap.replace("{{SITE_URL}}", base_xml)
     simpan("sitemap.xml", sitemap)
 
+    # 404.html opsional: diproses bila ada, diabaikan bila tak ada (mis. fixture uji).
+    path404 = os.path.join(SITE, "404.html")
+    if os.path.exists(path404):
+        with open(path404, encoding="utf-8") as f:
+            html404 = f.read()
+        html404 = html404.replace("{{SITE_URL}}", base_attr)
+        simpan("404.html", html404)
+
     print(f"URL situs distempel: {base}")
     if verifikasi:
         print("Verifikasi Google Search Console distempel")

@@ -1611,3 +1611,39 @@ footer {
     background: var(--color-separator-strong);
   }
 }
+
+/* 404 */
+.notfound {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--space-12) clamp(var(--space-5), 4vw, var(--space-10));
+  text-align: center;
+}
+
+.notfound h1 {
+  font-size: clamp(8rem, 25vw, 14rem);
+  line-height: 1;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.04em;
+  color: var(--color-brand);
+  margin: 0 0 var(--space-4);
+}
+
+.notfound p {
+  font-size: var(--text-body);
+  color: var(--color-text-muted);
+  margin: 0 0 var(--space-8);
+}
+
+.notfound .btn {
+  padding: var(--space-3) var(--space-8);
+  font-size: var(--text-body);
+}
+
+/* 404: tanpa nav rail, kosongkan padding desktop. */
+body.no-rail {
+  padding-left: 0;
+}
