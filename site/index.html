@@ -1,13 +1,15 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" dir="ltr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none';">
 <title>24 Jam OSM Indonesia | Statistik Kontributor, Provinsi &amp; Osmose Hari Ini</title>
 <meta name="description" content="Statistik OpenStreetMap Indonesia 24 jam terakhir: kontributor terbanyak, provinsi dan kabupaten/kota paling aktif, tag, issue Osmose, mapper baru, Tasking Manager. Diperbarui tiap jam.">
 <link rel="canonical" href="{{SITE_URL}}">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta name="theme-color" content="#418639">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <meta name="author" content="Komunitas OpenStreetMap Indonesia">
 <meta name="google-site-verification" content="{{GOOGLE_SITE_VERIFICATION}}">
 <meta property="og:type" content="website">
@@ -48,84 +50,120 @@
   }
 }
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600&family=Poppins:wght@600;700&display=swap" as="style">
-<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet"></noscript>
+
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <a class="skip-link" href="#stats">Lewati ke statistik</a>
-<div class="wrap wrap-head">
+<nav id="rail" class="rail" aria-label="Navigasi bagian">
+  <ul class="rail-list">
+    <li><a class="rail-item is-active" href="#ringkasan" data-section="ringkasan" aria-current="location">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="currentColor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M18.5 8H16.5C16.0353 8 15.803 8 15.6098 7.96157C14.8164 7.80376 14.1962 7.18356 14.0384 6.39018C14 6.19698 14 5.96466 14 5.5C14 5.03534 14 4.80302 14.0384 4.60982C14.1962 3.81644 14.8164 3.19624 15.6098 3.03843C15.803 3 16.0353 3 16.5 3H18.5C18.9647 3 19.197 3 19.3902 3.03843C20.1836 3.19624 20.8038 3.81644 20.9616 4.60982C21 4.80302 21 5.03534 21 5.5C21 5.96466 21 6.19698 20.9616 6.39018C20.8038 7.18356 20.1836 7.80376 19.3902 7.96157C19.197 8 18.9647 8 18.5 8Z"></path>
+    <path d="M7.5 21H5.5C5.03534 21 4.80302 21 4.60982 20.9616C3.81644 20.8038 3.19624 20.1836 3.03843 19.3902C3 19.197 3 18.9647 3 18.5C3 18.0353 3 17.803 3.03843 17.6098C3.19624 16.8164 3.81644 16.1962 4.60982 16.0384C4.80302 16 5.03534 16 5.5 16H7.5C7.96466 16 8.19698 16 8.39018 16.0384C9.18356 16.1962 9.80376 16.8164 9.96157 17.6098C10 17.803 10 18.0353 10 18.5C10 18.9647 10 19.197 9.96157 19.3902C9.80376 20.1836 9.18356 20.8038 8.39018 20.9616C8.19698 21 7.96466 21 7.5 21Z"></path>
+    <path d="M21 15.5V17.5C21 18.9045 21 19.6067 20.6629 20.1111C20.517 20.3295 20.3295 20.517 20.1111 20.6629C19.6067 21 18.9045 21 17.5 21C16.0955 21 15.3933 21 14.8889 20.6629C14.6705 20.517 14.483 20.3295 14.3371 20.1111C14 19.6067 14 18.9045 14 17.5V15.5C14 14.0955 14 13.3933 14.3371 12.8889C14.483 12.6705 14.6705 12.483 14.8889 12.3371C15.3933 12 16.0955 12 17.5 12C18.9045 12 19.6067 12 20.1111 12.3371C20.3295 12.483 20.517 12.6705 20.6629 12.8889C21 13.3933 21 14.0955 21 15.5Z"></path>
+    <path d="M10 6.5V8.5C10 9.90446 10 10.6067 9.66294 11.1111C9.51702 11.3295 9.32952 11.517 9.11114 11.6629C8.60669 12 7.90446 12 6.5 12C5.09554 12 4.39331 12 3.88886 11.6629C3.67048 11.517 3.48298 11.3295 3.33706 11.1111C3 10.6067 3 9.90446 3 8.5V6.5C3 5.09554 3 4.39331 3.33706 3.88886C3.48298 3.67048 3.67048 3.48298 3.88886 3.33706C4.39331 3 5.09554 3 6.5 3C7.90446 3 8.60669 3 9.11114 3.33706C9.32952 3.48298 9.51702 3.67048 9.66294 3.88886C10 4.39331 10 5.09554 10 6.5Z"></path>
+</svg><span class="rail-label">Ringkasan</span>
+    </a></li>
+    <li><a class="rail-item" href="#aktivitas" data-section="aktivitas">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="currentColor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 12H6L7.5 8L9.5 15L13 6L15.5 18L18 12H22"></path>
+</svg><span class="rail-label">Aktivitas</span>
+    </a></li>
+    <li><a class="rail-item" href="#komunitas" data-section="komunitas">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="currentColor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13 11C13 8.79086 11.2091 7 9 7C6.79086 7 5 8.79086 5 11C5 13.2091 6.79086 15 9 15C11.2091 15 13 13.2091 13 11Z"></path>
+    <path d="M11.0386 7.55773C11.0131 7.37547 11 7.18927 11 7C11 4.79086 12.7909 3 15 3C17.2091 3 19 4.79086 19 7C19 9.20914 17.2091 11 15 11C14.2554 11 13.5584 10.7966 12.9614 10.4423"></path>
+    <path d="M15 21C15 17.6863 12.3137 15 9 15C5.68629 15 3 17.6863 3 21"></path>
+    <path d="M21 17C21 13.6863 18.3137 11 15 11"></path>
+</svg><span class="rail-label">Komunitas</span>
+    </a></li>
+    <li><a class="rail-item" href="#kualitas" data-section="kualitas">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="currentColor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+    <path d="M20.9922 11.1833V8.28029C20.9922 6.64029 20.9922 5.82028 20.5881 5.28529C20.184 4.75029 19.2703 4.49056 17.4429 3.9711C16.1944 3.6162 15.0938 3.18863 14.2145 2.79829C13.0156 2.2661 12.4161 2 11.9922 2C11.5682 2 10.9688 2.2661 9.7699 2.79829C8.89057 3.18863 7.79002 3.61619 6.54152 3.9711C4.71411 4.49056 3.80041 4.75029 3.3963 5.28529C2.99219 5.82028 2.99219 6.64029 2.99219 8.28029V11.1833C2.99219 16.8085 8.05496 20.1835 10.5861 21.5194C11.1932 21.8398 11.4968 22 11.9922 22C12.4876 22 12.7911 21.8398 13.3982 21.5194C15.9294 20.1835 20.9922 16.8085 20.9922 11.1833Z"></path>
+    <path d="M8.49219 11.8333C8.49219 11.8333 9.36719 11.8333 10.2422 13.5C10.2422 13.5 13.0216 9.33333 15.4922 8.5" stroke-linejoin="round"></path>
+</svg><span class="rail-label">Kualitas</span>
+    </a></li>
+  </ul>
+  <span class="rail-indicator" aria-hidden="true"></span>
+</nav>
+<p id="rail-status" class="visually-hidden" role="status" aria-live="polite"></p>
+<div class="topbar">
   <header>
-    <h1>24 jam <span>OSM</span> Indonesia</h1>
+    <h1>24 Jam <span>OSM</span> Indonesia</h1>
     <div class="meta" id="meta">Statistik 24 jam terakhir — memuat data…</div>
   </header>
-  <div id="banner"></div>
-  <noscript><p class="banner">Halaman ini menampilkan statistik OpenStreetMap Indonesia yang diperbarui setiap jam dan membutuhkan JavaScript. Kunjungi <a href="https://www.openstreetmap.org">openstreetmap.org</a> untuk data langsung.</p></noscript>
 </div>
+<div id="banner"></div>
+<noscript><p class="banner">Halaman ini menampilkan statistik OpenStreetMap Indonesia yang diperbarui setiap jam dan membutuhkan JavaScript. Kunjungi <a href="https://www.openstreetmap.org">openstreetmap.org</a> untuk data langsung.</p></noscript>
 
 <main id="stats" tabindex="-1">
-<section class="map-section" aria-labelledby="map-title">
+<section id="ringkasan" class="map-section" aria-labelledby="map-title">
   <h2 id="map-title" class="visually-hidden">Peta sebaran edit</h2>
   <div id="map" role="group" aria-label="Peta sebaran edit OpenStreetMap Indonesia"><p class="empty">Peta sebaran edit OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div>
-  <ul class="visually-hidden" id="map-list"></ul>
+  <details class="map-list" id="map-list-wrap">
+    <summary>Daftar lokasi edit</summary>
+    <ul id="map-list"></ul>
+  </details>
 </section>
 
-<div class="wrap wrap-body">
+<div class="container container--body">
   <div class="kpis" id="kpis"><p class="empty">Ringkasan kontributor aktif, changeset, dan mapper baru OpenStreetMap Indonesia dalam 24 jam terakhir dimuat lewat JavaScript.</p></div>
 
-  <section class="group" aria-labelledby="aktivitas-title">
+  <section id="aktivitas" class="group" aria-labelledby="aktivitas-title">
     <h2 id="aktivitas-title">Aktivitas</h2>
     <div class="trio-row">
-    <section aria-labelledby="users-title"><div class="card-head"><h3 id="users-title">Top 10 kontributor</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="users-hint" aria-label="Info: Top 10 kontributor"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="users-hint" role="note">Diurutkan menurut jumlah perubahan di changeset Indonesia</span></span></div><div id="users"><p class="empty">Peringkat kontributor OpenStreetMap Indonesia berdasarkan jumlah perubahan dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="provs-title"><div class="card-head"><h3 id="provs-title">Top 10 provinsi</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="provs-hint" aria-label="Info: Top 10 provinsi"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="provs-hint" role="note">Provinsi ditentukan dari titik tengah kotak changeset</span></span></div><div id="provs"><p class="empty">Peringkat provinsi paling aktif di OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="regs-title"><div class="card-head"><h3 id="regs-title">Top 10 kabupaten/kota</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="regs-hint" aria-label="Info: Top 10 kabupaten/kota"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="regs-hint" role="note">Kabupaten/kota ditentukan dari titik tengah kotak changeset.</span></span></div><div id="regs"><p class="empty">Peringkat kabupaten/kota paling aktif di OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="adders-title"><div class="card-head"><h3 id="adders-title">Top 10 paling banyak menambah</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="adders-hint" aria-label="Info: Top 10 paling banyak menambah"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="adders-hint" role="note">Kontributor dengan objek dibuat terbanyak</span></span></div><div id="top-adders"><p class="empty">Peringkat kontributor OpenStreetMap Indonesia berdasarkan objek dibuat dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="modifiers-title"><div class="card-head"><h3 id="modifiers-title">Top 10 paling banyak mengubah</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="modifiers-hint" aria-label="Info: Top 10 paling banyak mengubah"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="modifiers-hint" role="note">Kontributor dengan objek diubah terbanyak</span></span></div><div id="top-modifiers"><p class="empty">Peringkat kontributor OpenStreetMap Indonesia berdasarkan objek diubah dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="deleters-title"><div class="card-head"><h3 id="deleters-title">Top 10 paling banyak menghapus</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="deleters-hint" aria-label="Info: Top 10 paling banyak menghapus"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="deleters-hint" role="note">Kontributor dengan objek dihapus terbanyak</span></span></div><div id="top-deleters"><p class="empty">Peringkat kontributor OpenStreetMap Indonesia berdasarkan objek dihapus dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="users-title"><div class="card-head"><h3 id="users-title">Top 10 kontributor</h3></div><div id="users"><p class="empty">Peringkat kontributor OpenStreetMap Indonesia berdasarkan jumlah perubahan dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="provs-title"><div class="card-head"><h3 id="provs-title">Top 10 provinsi</h3></div><div id="provs"><p class="empty">Peringkat provinsi paling aktif di OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="regs-title"><div class="card-head"><h3 id="regs-title">Top 10 kabupaten/kota</h3></div><div id="regs"><p class="empty">Peringkat kabupaten/kota paling aktif di OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="adders-title"><div class="card-head"><h3 id="adders-title">Top 10 paling banyak menambah</h3></div><div id="top-adders"><p class="empty">Peringkat kontributor OpenStreetMap Indonesia berdasarkan objek dibuat dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="modifiers-title"><div class="card-head"><h3 id="modifiers-title">Top 10 paling banyak mengubah</h3></div><div id="top-modifiers"><p class="empty">Peringkat kontributor OpenStreetMap Indonesia berdasarkan objek diubah dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="deleters-title"><div class="card-head"><h3 id="deleters-title">Top 10 paling banyak menghapus</h3></div><div id="top-deleters"><p class="empty">Peringkat kontributor OpenStreetMap Indonesia berdasarkan objek dihapus dimuat lewat JavaScript.</p></div></section>
   </div>
   <div class="grid">
-    <section class="chart-section" aria-labelledby="hours-title"><div class="card-head"><h3 id="hours-title">Jam paling sibuk (WIB)</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="hours-hint" aria-label="Info: Jam paling sibuk (WIB)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="hours-hint" role="note">Jumlah perubahan menurut timestamp elemen yang diubah</span></span></div><div id="hours"><p class="empty">Grafik jam tersibuk pemetaan OSM Indonesia (WIB) dimuat lewat JavaScript.</p></div></section>
-    <section class="chart-section" aria-labelledby="trend-title"><div class="card-head"><h3 id="trend-title">Tren 7 hari</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="trend-hint" aria-label="Info: Tren 7 hari"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="trend-hint" role="note">Jumlah perubahan dalam 24 jam yang dicatat harian</span></span></div><div id="trend"><p class="empty">Tren aktivitas harian OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="obj-title"><div class="card-head"><h3 id="obj-title">Objek yang disentuh</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="obj-hint" aria-label="Info: Objek yang disentuh"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="obj-hint" role="note">Persentase dihitung dari total tiap tipe objek. Angka di samping nama tipe adalah total objek tiap tipe.</span></span></div><div id="objects"><p class="empty">Persentase node, way, dan relation per aksi dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="tags-title"><div class="card-head"><h3 id="tags-title">Tag paling banyak disentuh</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="tags-hint" aria-label="Info: Tag paling banyak disentuh"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="tags-hint" role="note">Tag pada elemen yang dibuat atau diubah</span></span></div><div id="tags"><p class="empty">Tag OpenStreetMap yang paling banyak disentuh dalam 24 jam terakhir dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="editors-title"><div class="card-head"><h3 id="editors-title">Editor yang dipakai</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="editors-hint" aria-label="Info: Editor yang dipakai"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="editors-hint" role="note">Jumlah changeset per aplikasi edit</span></span></div><div id="editors"><p class="empty">Editor pemetaan yang paling banyak dipakai di Indonesia dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="hashtags-title"><div class="card-head"><h3 id="hashtags-title">Kampanye dan hashtag</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="hashtags-hint" aria-label="Info: Kampanye dan hashtag"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="hashtags-hint" role="note">Hashtag kampanye, Tasking Manager, MapRoulette atau mapathon</span></span></div><div id="hashtags"><p class="empty">Kampanye dan hashtag pemetaan OSM Indonesia dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="tm-title"><div class="card-head"><h3 id="tm-title">Proyek Tasking Manager</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="tm-sub" aria-label="Info: Proyek Tasking Manager"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="tm-sub" role="note">Proyek HOT Tasking Manager di Indonesia</span></span></div><div id="tm"><p class="empty">Proyek Tasking Manager HOT yang aktif di Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section class="chart-section" aria-labelledby="hours-title"><div class="card-head"><h3 id="hours-title">Jam paling sibuk (WIB)</h3></div><div id="hours"><p class="empty">Grafik jam tersibuk pemetaan OSM Indonesia (WIB) dimuat lewat JavaScript.</p></div></section>
+    <section class="chart-section" aria-labelledby="trend-title"><div class="card-head"><h3 id="trend-title">Tren 7 hari</h3></div><div id="trend"><p class="empty">Tren aktivitas harian OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="obj-title"><div class="card-head"><h3 id="obj-title">Objek yang disentuh</h3></div><div id="objects"><p class="empty">Persentase node, way, dan relation per aksi dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="tags-title"><div class="card-head"><h3 id="tags-title">Tag paling banyak disentuh</h3></div><div id="tags"><p class="empty">Tag OpenStreetMap yang paling banyak disentuh dalam 24 jam terakhir dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="editors-title"><div class="card-head"><h3 id="editors-title">Editor yang dipakai</h3></div><div id="editors"><p class="empty">Editor pemetaan yang paling banyak dipakai di Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="hashtags-title"><div class="card-head"><h3 id="hashtags-title">Kampanye dan hashtag</h3></div><div id="hashtags"><p class="empty">Kampanye dan hashtag pemetaan OSM Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="tm-title"><div class="card-head"><h3 id="tm-title">Proyek Tasking Manager</h3></div><div id="tm"><p class="empty">Proyek Tasking Manager HOT yang aktif di Indonesia dimuat lewat JavaScript.</p></div></section>
   </div>
   </section>
 
-  <section class="group" aria-labelledby="komunitas-title">
+  <section id="komunitas" class="group" aria-labelledby="komunitas-title">
     <h2 id="komunitas-title">Komunitas</h2>
     <div class="grid">
-    <section aria-labelledby="nm-title"><div class="card-head"><h3 id="nm-title">Mapper baru</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="nm-sub" aria-label="Info: Mapper baru"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="nm-sub" role="note">Memuat data…</span></span></div><div id="newmappers"><p class="empty">Daftar mapper baru OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="disc-title"><div class="card-head"><h3 id="disc-title">Diskusi changeset</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="disc-hint" aria-label="Info: Diskusi changeset"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="disc-hint" role="note">Changeset 24 jam terakhir yang memiliki komentar</span></span></div><div id="disc"><p class="empty">Diskusi changeset OpenStreetMap Indonesia 24 jam terakhir dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="forum-title"><div class="card-head"><h3 id="forum-title">Topik forum OSM</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="forum-sub" aria-label="Info: Topik forum OSM"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="forum-sub" role="note">Topik di forum komunitas OSM yang aktif dalam 24 jam terakhir</span></span></div><div id="forum"><p class="empty">Topik forum komunitas OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
-    <section id="org-section" hidden aria-labelledby="org-title"><div class="card-head"><h3 id="org-title">Edit terorganisir</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="org-hint" aria-label="Info: Edit terorganisir"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="org-hint" role="note">Kontribusi tim perusahaan atau organisasi yang terdaftar</span></span></div><div id="org"><p class="empty">Kontribusi edit terorganisir di OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="nm-title"><div class="card-head"><h3 id="nm-title">Mapper baru</h3></div><div id="newmappers"><p class="empty">Daftar mapper baru OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="disc-title"><div class="card-head"><h3 id="disc-title">Diskusi changeset</h3></div><div id="disc"><p class="empty">Diskusi changeset OpenStreetMap Indonesia 24 jam terakhir dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="forum-title"><div class="card-head"><h3 id="forum-title">Topik forum OSM</h3></div><div id="forum"><p class="empty">Topik forum komunitas OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section id="org-section" hidden aria-labelledby="org-title"><div class="card-head"><h3 id="org-title">Edit terorganisir</h3></div><div id="org"><p class="empty">Kontribusi edit terorganisir di OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
   </div>
   </section>
 
-  <section class="group" aria-labelledby="kualitas-title">
+  <section id="kualitas" class="group" aria-labelledby="kualitas-title">
     <h2 id="kualitas-title">Kualitas data</h2>
     <div class="grid">
-    <section aria-labelledby="rev-title"><div class="card-head"><h3 id="rev-title">Changeset perlu dicek</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="rev-sub" aria-label="Info: Changeset perlu dicek"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="rev-sub" role="note">Memuat data…</span></span></div><div id="review"><p class="empty">Changeset OpenStreetMap Indonesia yang perlu dicek dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="notes-title"><div class="card-head"><h3 id="notes-title">Catatan peta (Notes)</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="notes-hint" aria-label="Info: Catatan peta (Notes)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="notes-hint" role="note">Laporan pengguna peta yang dibuka dan diselesaikan</span></span></div><div id="notes"><p class="empty">Catatan peta (Notes) OpenStreetMap Indonesia yang dibuka dan diselesaikan dimuat lewat JavaScript.</p></div></section>
-    <section aria-labelledby="osmose-title"><div class="card-head"><h3 id="osmose-title">Issue Osmose</h3><span class="hint"><button type="button" class="hint-btn" aria-expanded="false" aria-controls="osmose-sub" aria-label="Info: Issue Osmose"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button><span class="hint-panel" id="osmose-sub" role="note">Warning anomali data terdeteksi Osmose di Indonesia</span></span></div><div id="osmose"><p class="empty">Issue dan warning Osmose/OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="rev-title"><div class="card-head"><h3 id="rev-title">Changeset perlu dicek</h3></div><div id="review"><p class="empty">Changeset OpenStreetMap Indonesia yang perlu dicek dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="notes-title"><div class="card-head"><h3 id="notes-title">Catatan peta (Notes)</h3></div><div id="notes"><p class="empty">Catatan peta (Notes) OpenStreetMap Indonesia yang dibuka dan diselesaikan dimuat lewat JavaScript.</p></div></section>
+    <section aria-labelledby="osmose-title"><div class="card-head"><h3 id="osmose-title">Issue Osmose</h3></div><div id="osmose"><p class="empty">Issue dan peringatan Osmose/OpenStreetMap Indonesia dimuat lewat JavaScript.</p></div></section>
   </div>
   </section>
 
-  <footer>
+</div>
+</main>
+
+<footer>
     <p class="footer-text">Data © kontributor <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> (ODbL).
     Issue dari <a href="https://osmose.openstreetmap.fr" rel="noopener">Osmose</a>. Batas provinsi dan kabupaten/kota dari
     <a href="https://www.geoboundaries.org" rel="noopener">geoBoundaries</a> (CC BY 4.0). Proyek dari
     <a href="https://tasks.hotosm.org" rel="noopener">HOT Tasking Manager</a>. Diperbarui otomatis setiap jam.</p>
-    <div class="to-top-row"><button type="button" class="btn" id="to-top"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Ke atas</button></div>
+    <div class="to-top-row"><button type="button" class="btn" id="to-top"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="currentColor" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 5.5V19"></path>
+    <path d="M18 11C18 11 13.5811 5.00001 12 5C10.4188 4.99999 6 11 6 11"></path>
+</svg>Ke atas</button></div>
   </footer>
-</div>
-</main>
 
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 <script defer src="app.js"></script>
