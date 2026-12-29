@@ -796,7 +796,7 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
             [c["user"] for c in out["top_contributors"]], ["newbie", "alice", "bob"]
         )
         self.assertEqual(
-            [c["new_mapper"] for c in out["top_contributors"]], [True, False, False]
+            [c["new_mapper"] for c in out["top_contributors"]], [False, False, False]
         )
 
         # top kontributor per aksi; bob tak ter-cover diff jadi 0 di ketiganya
@@ -816,16 +816,15 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
         self.assertEqual(out["top_regencies"][0]["changes"], 614)
         self.assertEqual(out["top_tags"], [{"tag": "highway=residential", "count": 2}])
 
-        # akun baru + review mass-delete
-        self.assertEqual(out["new_mappers"]["count"], 1)
-        self.assertEqual(out["new_mappers"]["definition_days"], 30)
-        self.assertEqual(out["new_mappers"]["list"][0]["name"], "newbie")
-        self.assertEqual(out["new_mappers"]["list"][0]["changes_24h"], 610)
+        # review mass-delete (akun baru non-aktif di jendela 24 jam)
+        self.assertEqual(out["new_mappers"]["count"], 0)
+        self.assertEqual(out["new_mappers"]["definition_days"], 1)
+        self.assertEqual(out["new_mappers"]["list"], [])
         self.assertEqual(out["review"]["flagged_count"], 1)
         self.assertEqual(out["review"]["flagged"][0]["id"], 103)
         self.assertEqual(
             out["review"]["flagged"][0]["reasons"],
-            ["menghapus 600 objek", "akun baru dengan 610 perubahan"],
+            ["menghapus 600 objek"],
         )
         self.assertEqual(out["review"]["no_comment"], 1)  # hanya 103 ("x")
         self.assertEqual(out["discussions"]["changesets_with_comments"], 1)

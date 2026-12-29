@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 """
-24hoursosmstatsindonesia - validator data.json (gerbang CI)
-============================================================
-Memvalidasi data.json hasil build_stats.py sebelum stempel SEO/deploy:
-kunci wajib, jendela waktu, summary, actions, hours_wib, tren, dan
-struktur wadah producer lainnya.
+24 jam OSM Indonesia — validator data.json (gerbang CI).
+
+Memvalidasi data.json dari build_stats.py sebelum SEO/deploy: kunci wajib,
+jendela waktu, summary, actions, hours_wib, tren, dan struktur wadah producer.
 Satu argumen opsional: path berkas (default site/data.json).
-Keluar 0 bila valid; selain itu daftar pelanggaran ditulis ke stderr, keluar 1.
-Kunci ekstra diizinkan agar format bisa berkembang tanpa menggagalkan gerbang.
-Hanya memakai pustaka standar Python.
+Keluar 0 bila valid; selain itu daftar pelanggaran ke stderr, keluar 1.
+Kunci ekstra diizinkan. Hanya pustaka standar Python.
 """
 
 import json
@@ -17,8 +15,7 @@ import re
 import sys
 from datetime import UTC, datetime, timedelta
 
-# Kunci atas persis seperti dict `out` di src/osmstatsindonesia/build_stats.py.
-# ("sample" tidak ada di sana - hanya di sample.data.json - jadi bukan wajib.)
+# Kunci atas sesuai dict `out` di build_stats.py. ("sample" hanya di sample.data.json, bukan wajib.)
 KUNCI_WAJIB = (
     "generated_at",
     "window",
@@ -67,8 +64,8 @@ def _int_signed(v):
 
 
 def _parse_time(s):
-    # menerima "2026-12-11T09:00:00Z", "...00.123Z", offset "+07:00",
-    # "2026-12-11 09:00:00 UTC", dan waktu tanpa zona (dianggap UTC).
+    # Terima "2026-12-11T09:00:00Z", offset "+07:00", "... UTC",
+    # dan waktu tanpa zona (dianggap UTC).
     if not isinstance(s, str):
         raise ValueError(f"timestamp bukan string: {s!r}")
     text = s.strip()
@@ -78,8 +75,7 @@ def _parse_time(s):
         text = text.replace(" ", "T", 1)
     if text.endswith(("Z", "z")):
         text = text[:-1] + "+00:00"
-    # fromisoformat menerima offset "+hh:mm" tetapi tidak selalu "+hhmm"/"+hh";
-    # dua bentuk terakhir dinormalisasi agar perilaku konsisten antar versi.
+    # fromisoformat terima "+hh:mm"; normalisasi "+hhmm"/"+hh" agar konsisten.
     m = re.search(r"([+-])(\d{2})(\d{2})$", text)
     if m and ":" not in text[m.start() :]:
         text = text[: m.start()] + f"{m.group(1)}{m.group(2)}:{m.group(3)}"

@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
 """
-24hoursosmstatsindonesia - stempel URL situs (SEO)
-===================================================
-Dijalankan oleh GitHub Actions setiap jam SETELAH build_stats.py.
-Mengganti {{SITE_URL}} di site/index.html, site/robots.txt, dan
-site/sitemap.xml dengan URL situs yang aktif, lalu menyegarkan
-<lastmod> sitemap dari generated_at di site/data.json.
+24 jam OSM Indonesia — stempel URL situs (SEO).
 
-URL ditentukan dari sumber pertama yang tersedia:
-  1. Env SITE_URL (repo variable; isi stub ini untuk custom domain,
+Dijalankan GitHub Actions setiap jam SETELAH build_stats.py. Mengganti
+{{SITE_URL}} di site/index.html, site/robots.txt, dan site/sitemap.xml
+dengan URL situs aktif, lalu segarkan <lastmod> sitemap dari generated_at
+di site/data.json.
+
+URL dari sumber pertama yang tersedia:
+  1. Env SITE_URL (repo variable; isi stub untuk custom domain,
      mis. https://statistik.example.id/)
   2. GITHUB_REPOSITORY (otomatis di GitHub Actions)
      -> https://<owner>.github.io/<repo>/
   3. Remote git "origin" saat dijalankan lokal
-Bila ketiganya tidak menentukan URL, skrip berhenti dengan pesan error.
+Bila ketiganya tidak menentukan URL, skrip berhenti dengan error.
 
-Token Google Search Console diambil dari env GOOGLE_SITE_VERIFICATION
-(repo variable). Kosong = baris meta verifikasi dihapus dari hasil stempel.
+Token Google Search Console dari env GOOGLE_SITE_VERIFICATION (repo variable).
+Kosong = baris meta verifikasi dihapus dari hasil stempel.
 
-File di repo tetap memakai {{SITE_URL}} (placeholder). Hasil stempel
-hanya hidup di artefak Pages; jangan commit salinan yang sudah distempel
-— jalankan "git checkout -- site/index.html site/robots.txt
-site/sitemap.xml" untuk mengembalikan placeholder.
+File di repo tetap memakai {{SITE_URL}} (placeholder). Hasil stempel hanya
+hidup di artefak Pages; jangan commit salinan distempel — jalankan
+"git checkout -- site/index.html site/robots.txt site/sitemap.xml"
+untuk mengembalikan placeholder.
 
-Hanya memakai pustaka standar Python, tidak perlu pip install.
+Hanya pustaka standar Python, tidak perlu pip install.
 """
 
 import html as html_lib
@@ -41,8 +41,7 @@ SITE = os.path.join(ROOT, "site")
 
 
 def _json_str_fragment(nilai):
-    # Fragmen isi string JSON: kutip, backslash, dan karakter kontrol di-escape,
-    # lalu "</" dinetralkan agar tidak mengakhiri blok <script> ld+json.
+    # Fragmen string JSON: kutip, backslash, kontrol di-escape; "</" dinetralkan.
     return json.dumps(nilai, ensure_ascii=False)[1:-1].replace("</", "<\\/")
 
 
@@ -68,8 +67,7 @@ def site_url():
     if not raw.startswith(("http://", "https://")):
         raw = "https://" + raw
     hasil = raw.rstrip("/") + "/"
-    # CR/LF/spasi/karakter kontrol akan merusak robots.txt, atribut HTML, dan
-    # XML; gagal dengan jelas lebih baik daripada hasil stempel yang korup.
+    # CR/LF/spasi/kontrol merusak robots.txt, atribut HTML, XML; gagal jelas.
     if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in hasil):
         raise SystemExit(
             "URL situs tidak valid: mengandung spasi atau karakter kontrol. "
@@ -125,10 +123,9 @@ def simpan(nama, teks):
 def main():
     base = site_url()
 
-    # Escape per-konteks dilakukan sekali di muka. Nilai asli tetap dipakai
-    # untuk robots.txt (teks polos; CR/LF sudah ditolak di site_url()).
-    # Semua re.sub memakai bentuk fungsi agar backslash pada nilai (mis.
-    # \g<1>) tidak pernah ditafsirkan sebagai referensi grup pengganti.
+    # Escape per-konteks di muka. Nilai asli untuk robots.txt (teks polos;
+    # CR/LF ditolak di site_url()). re.sub bentuk fungsi agar backslash pada
+    # nilai tidak ditafsirkan sebagai referensi grup.
     base_attr = html_lib.escape(base, quote=True)
     base_json = _json_str_fragment(base)
     base_xml = xml_escape(base)
@@ -136,10 +133,8 @@ def main():
     path = os.path.join(SITE, "index.html")
     with open(path, encoding="utf-8") as f:
         html = f.read()
-    # Stempel regex dulu dengan escape sesuai konteks, baru sisa placeholder
-    # {{SITE_URL}} (mis. tag lain di luar pola) diganti sebagai atribut HTML.
-    # Di index.html saat ini semua {{SITE_URL}} JSON-LD tertangkap pola
-    # "@id"/"url" di bawah, jadi sisa hanya konteks atribut.
+    # Stempel regex dulu, escape sesuai konteks; sisa {{SITE_URL}} jadi atribut HTML.
+    # Saat ini semua {{SITE_URL}} JSON-LD tertangkap pola @id/url di bawah.
     verifikasi = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
     verifikasi = verifikasi.replace("\r", "").replace("\n", "")
     if verifikasi:
@@ -179,9 +174,8 @@ def main():
         lambda m: m.group(1) + base_attr + "og.png" + m.group(2),
         html,
     )
-    # Pola lama memakai [^"#]* sehingga berhenti di "#website"/"#org" dan
-    # itu dipertahankan: fragmen sesudah # tetap dari templat. Nilai JSON
-    # di-escape agar </script>, kutip, dan backslash tidak merusak blok.
+    # Pola lama [^"#]* berhenti di "#website"/"#org" dan dipertahankan.
+    # Nilai JSON di-escape agar </script>, kutip, backslash tidak merusak blok.
     html = re.sub(
         r'("@id": ")[^"#]*',
         lambda m: m.group(1) + base_json,

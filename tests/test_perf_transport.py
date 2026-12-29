@@ -29,13 +29,23 @@ from unittest import mock
 # saat dijalankan lewat `python -m unittest discover`).
 import osmstatsindonesia.build_stats as bs
 import osmstatsindonesia.check_output as co
-from tests.test_regression import (
-    _freeze_sleep,
-    _FrozenBuildStats,
-    _gz,
-    _quiet,
-    _TempCache,
-)
+
+try:
+    from tests.test_regression import (
+        _freeze_sleep,
+        _FrozenBuildStats,
+        _gz,
+        _quiet,
+        _TempCache,
+    )
+except ModuleNotFoundError:
+    from test_regression import (
+        _freeze_sleep,
+        _FrozenBuildStats,
+        _gz,
+        _quiet,
+        _TempCache,
+    )
 
 FROZEN_NOW = datetime(2026, 12, 15, 12, 0, 0, tzinfo=UTC)
 FROZEN_START = FROZEN_NOW - timedelta(hours=24)

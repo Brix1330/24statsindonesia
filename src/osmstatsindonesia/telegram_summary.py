@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Kirim ringkasan harian ke channel atau grup Telegram lewat bot.
+Kirim ringkasan harian ke channel/grup Telegram lewat bot.
 
-Butuh dua secret di repo GitHub (Settings -> Secrets and variables -> Actions):
+Butuh dua secret di GitHub Actions (Settings -> Secrets and variables -> Actions):
   TELEGRAM_BOT_TOKEN   token dari @BotFather
-  TELEGRAM_CHAT_ID     ID channel/grup, misalnya @namachannel atau -1001234567890
+  TELEGRAM_CHAT_ID     ID channel/grup, mis. @namachannel atau -1001234567890
 
-Pesan hanya dikirim sekali sehari, pada run yang jatuh di jam
-TELEGRAM_HOUR_UTC (bawaan 0 UTC = sekitar 07.00 WIB), kecuali FORCE_TELEGRAM=1.
+Pesan dikirim sekali sehari, pada run di jam TELEGRAM_HOUR_UTC (bawaan 0 UTC
+= sekitar 07.00 WIB), kecuali FORCE_TELEGRAM=1.
 """
 
 import html

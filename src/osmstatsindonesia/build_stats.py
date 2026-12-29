@@ -1,20 +1,9 @@
 #!/usr/bin/env python3
 """
-24hoursosmstatsindonesia - pengolah data
-========================================
-Dijalankan oleh GitHub Actions setiap jam. Mengambil data OSM 24 jam terakhir
-untuk Indonesia dan menulis site/data.json yang dibaca oleh website.
-
-Sumber data:
-  1. OSM API 0.6 /changesets      -> changeset di Indonesia (user, provinsi,
-                                      jumlah perubahan, diskusi)
-  2. OSM API 0.6 /users           -> tanggal akun dibuat (new mapper)
-  3. Replikasi per jam planet.osm -> create / modify / delete dan tag
-  4. Osmose                       -> issue / warning yang terdeteksi
-  5. geoBoundaries IDN ADM1+ADM2    -> batas provinsi & kabupaten/kota
-                                       (diunduh sekali, di-cache)
-
-Hanya memakai pustaka standar Python, tidak perlu pip install.
+24 jam OSM Indonesia — pengolah data OSM 24 jam terakhir.
+Menulis site/data.json. Hanya pustaka standar Python.
+Sumber: OSM API (changesets, users), replikasi planet.osm, Osmose,
+geoBoundaries (batas provinsi/kabupaten, di-cache).
 """
 
 import argparse
@@ -60,20 +49,19 @@ FORUM = "https://community.openstreetmap.org"
 FORUM_CATEGORY = "communities/id/58"  # kategori Communities > Indonesia
 FORUM_SEARCH_TERMS = ["indonesia"]  # dicari juga di kategori lain
 
-# Kotak kasar Indonesia (min_lon, min_lat, max_lon, max_lat)
+# BBox kasar Indonesia (min_lon, min_lat, max_lon, max_lat).
 INDONESIA_BBOX = (94.7, -11.2, 141.1, 6.3)
 
-# Changeset dengan bbox lebih lebar dari ini (derajat) dianggap bukan edit
-# lokal (misalnya edit massal lintas negara) dan dilewati.
+# Changeset bbox >5 derajat = non-lokal, dilewati.
 MAX_CHANGESET_SPAN_DEG = 5.0
 
-# Akun yang dibuat dalam N hari terakhir dihitung sebagai "new mapper".
-NEW_MAPPER_DAYS = 30
+# Akun <N hari = new mapper (env NEW_MAPPER_DAYS, default 1).
+NEW_MAPPER_DAYS = int(os.environ.get("NEW_MAPPER_DAYS", "1"))
 
-# Jumlah maksimum seq diff yang gagal di toleransi sebelum build dibatalkan.
+# Maks seq diff gagal sebelum build dibatalkan.
 MAX_FAILED_SEQS = 2
 
-# Akun dengan status admin yang ditandai di daftar kontributor teratas.
+# Akun admin ditandai di daftar kontributor teratas.
 ADMIN_USERS = {
     "Deanna Earley",
     "Dorothea",
@@ -96,7 +84,7 @@ ADMIN_USERS = {
     "Yurik",
 }
 
-# Akun moderator yang ditandai di daftar kontributor teratas.
+# Akun moderator ditandai di daftar kontributor teratas.
 MOD_USERS = {
     "Anton Khorev",
     "clairedelune",
@@ -126,7 +114,7 @@ MOD_USERS = {
     "woodpeck_repair",
 }
 
-# Untuk tag kunci ini kita simpan juga nilainya (highway=residential, dst).
+# Simpan juga nilai untuk tag kunci ini.
 VALUE_KEYS = {
     "highway",
     "building",
@@ -278,8 +266,8 @@ def iso(dt):
 
 
 def parse_time(s):
-    # menerima "2026-12-11T09:00:00Z", "...00.123Z", offset "+07:00",
-    # "2026-12-11 09:00:00 UTC", dan waktu tanpa zona (dianggap UTC).
+    # Terima "2026-12-11T09:00:00Z", offset "+07:00", "... UTC",
+    # dan waktu tanpa zona (dianggap UTC).
     if not isinstance(s, str):
         raise ValueError(f"timestamp bukan string: {s!r}")
     text = s.strip()
@@ -289,8 +277,7 @@ def parse_time(s):
         text = text.replace(" ", "T", 1)
     if text.endswith(("Z", "z")):
         text = text[:-1] + "+00:00"
-    # fromisoformat menerima offset "+hh:mm" tetapi tidak selalu "+hhmm"/"+hh";
-    # dua bentuk terakhir dinormalisasi agar perilaku konsisten antar versi.
+    # fromisoformat terima "+hh:mm"; normalisasi "+hhmm"/"+hh" agar konsisten.
     m = re.search(r"([+-])(\d{2})(\d{2})$", text)
     if m and ":" not in text[m.start() :]:
         text = text[: m.start()] + f"{m.group(1)}{m.group(2)}:{m.group(3)}"
@@ -355,7 +342,7 @@ def load_boundaries(path, api_url, label):
                 elif geom.get("type") == "Polygon":
                     polys = [coords]
                 else:
-                    # Tipe geometri tak terduga dilewati; provinsi tetap jalan dari fitur valid lain
+                    # Tipe geometri tak duga dilewati.
                     continue
                 if not isinstance(polys, list) or not polys:
                     raise ValueError("struktur poligon tidak valid atau kosong")
@@ -430,7 +417,7 @@ def load_boundaries(path, api_url, label):
                 f"URL unduhan batas {label} di luar allowlist geoBoundaries: {url!r}"
             )
         data = http_get(url, timeout=300, max_bytes=50 * 1024 * 1024)
-        # Validasi dulu sebelum masuk cache: respons tak valid tidak meracuni cache
+        # Validasi sebelum masuk cache.
         gj = json.loads(data.decode("utf-8"))
         if (
             not isinstance(gj, dict)
@@ -495,11 +482,10 @@ def regency_label(name):
 
 
 def fetch_changesets(fetch_start=None):
-    """Semua changeset yang bbox-nya menyentuh kotak Indonesia, 24 jam terakhir.
+    """Changeset yang bbox-nya menyentuh Indonesia, 24 jam terakhir.
 
-    fetch_start (bila diberikan) memperlebar batas bawah query time= untuk
-    run snapshot bulanan; pemanggil wajib menyaring kembali ke jendela
-    dashboard sebelum agregasi (lihat guard di main()).
+    fetch_start memperlebar batas waktu untuk run snapshot bulanan;
+    pemanggil saring ke jendela dashboard saat agregasi.
     """
     time_start = fetch_start or START
     found = {}
@@ -544,11 +530,8 @@ def fetch_changesets(fetch_start=None):
         return [(minx, miny, maxx, mid), (minx, mid, maxx, maxy)]
 
     def page_changesets(box, cursor, depth, closed):
-        # closed: cursor adalah batas atas `time` (mulai NOW); terbuka: cursor
-        # adalah batas `to` (mulai None). Halaman penuh yang macet (tanpa id
-        # baru, atau tanpa created_at terparsing untuk memajukan kursor)
-        # memecah bbox sepanjang sisi terpanjang, maks kedalaman 5, lalu
-        # paging dilanjutkan per sub-bbox dengan kursor yang sama.
+        # closed: cursor batas atas time (mulai NOW); terbuka: cursor batas to (mulai None).
+        # Halaman macet dipecah per sub-bbox (maks kedalaman 5) dengan kursor sama.
         bbox_s = ",".join(str(v) for v in box)
         cap = 500 if closed else 200
         label = "changeset" if closed else "changeset terbuka"
@@ -607,12 +590,10 @@ def fetch_changesets(fetch_start=None):
                 f"paging changeset {kind} mencapai batas halaman untuk bbox={bbox_s}"
             )
 
-    # a) changeset yang sudah ditutup dalam jendela waktu, dipaging mundur per created_at.
-    # time=T1,T2 berarti closed_at>=T1 DAN created_at<=T2: halaman diteruskan melewati
-    # START agar changeset yang dibuat sebelum jendela tetapi ditutup di dalamnya ikut.
+    # a) Changeset tertutup dalam jendela, paging mundur per created_at.
     page_changesets(INDONESIA_BBOX, NOW, 0, True)
 
-    # b) changeset yang masih terbuka, dipaging mundur per created_at (from/to menyaring pembuatan)
+    # b) Changeset terbuka, paging mundur per created_at.
     page_changesets(INDONESIA_BBOX, None, 0, False)
 
     if not found:
@@ -650,7 +631,7 @@ def assign_provinces(changesets, provinces, regencies=None):
 
 
 def fetch_users(uids):
-    users = {}
+    users: dict[str, Any] = {}
     uids = list(uids)
     total_chunks = (len(uids) + 99) // 100
     failed_chunks = 0
@@ -749,8 +730,7 @@ def _empty_bucket():
 
 
 def _minute_key(ts):
-    """Kunci bucket menit hanya untuk timestamp berpola YYYY-MM-DDTHH:MM
-    dengan jam/menit valid; selain itu bucket "" (tanpa timestamp)."""
+    """Kunci bucket menit YYYY-MM-DDTHH:MM; selain itu "" (tanpa timestamp)."""
     if not isinstance(ts, str) or len(ts) < 16:
         return ""
     if ts[4] != "-" or ts[7] != "-" or ts[10] != "T" or ts[13] != ":":
@@ -766,13 +746,12 @@ def _minute_key(ts):
 
 
 def summarize_diff(raw_gz, candidate_ids):
-    """Ringkasan per changeset dari satu file .osc.gz, hanya untuk kandidat.
+    """Ringkasan per changeset dari satu .osc.gz, hanya kandidat.
 
-    Hitungan juga disimpan per menit timestamp elemen ("by_minute") agar agregasi
-    dapat menyaring jendela [START, NOW] secara presisi dari cache; bucket menit
-    kosong "" berarti elemen tanpa timestamp (ikut dihitung, tidak masuk jam sibuk).
+    Hitungan juga per menit (by_minute) untuk saring jendela [START, NOW]
+    dari cache; bucket "" = elemen tanpa timestamp.
     """
-    per_cs = defaultdict(
+    per_cs: defaultdict[int, dict[str, Any]] = defaultdict(
         lambda: {
             "create": Counter(),
             "modify": Counter(),
@@ -849,10 +828,10 @@ def _clean_counts(raw):
 
 
 def _apply_summary_entry(s, start_min, end_min, actions, cs_counter, tags, hours=None):
-    """Terapkan satu entri ringkasan changeset ke akumulator agregasi utama.
+    """Terapkan entri changeset ke akumulator agregasi.
 
-    Hanya bucket per menit di dalam [start_min, end_min] yang dihitung (bucket ""
-    dari elemen tanpa timestamp selalu ikut). Mengembalikan jumlah elemen yang masuk.
+    Hanya bucket per menit dalam [start_min, end_min] dihitung; bucket ""
+    selalu ikut. Kembalikan jumlah elemen masuk.
     """
     total = 0
     if not isinstance(s, dict):
@@ -895,8 +874,7 @@ def _apply_summary_entry(s, start_min, end_min, actions, cs_counter, tags, hours
 
 
 def _summary_format_ok(summ):
-    """Format cache v2 wajib membawa bucket per menit tak kosong di tiap entri;
-    dict keseluruhan {} sah untuk jam tanpa kandidat sejak bernama v2."""
+    """Cache v2: tiap entri butuh bucket per menit tak kosong; {} sah."""
     if not isinstance(summ, dict):
         return False
     for cs_id, s in summ.items():
@@ -1002,14 +980,11 @@ def load_hour_summaries(candidate_ids):
 
 
 def _load_candidate_union():
-    """Gabungan candidate_ids dari run-run terakhir (48 jam).
+    """Gabungan candidate_ids 48 jam terakhir dari run sebelumnya.
 
-    Ringkasan jam baru dihitung untuk gabungan ini, bukan hanya kandidat run
-    berjalan, sehingga changeset yang baru menjadi kandidat pada run berikutnya
-    tidak kehilangan elemennya di file jam yang sudah ter-cache. Agregasi tetap
-    menyaring ke changeset assigned run berjalan. Sisa tepi: changeset yang
-    pertama kali menjadi kandidat >48 jam setelah jamnya diproses masih bisa
-    kehilangan elemen jam itu; terukur ~0 pada data lokal.
+    Ringkasan jam baru dihitung untuk gabungan ini (bukan hanya kandidat run
+    ini) agar changeset baru tidak kehilangan elemen di cache jam lama.
+    Agregasi tetap saring ke changeset run ini.
     """
     path = os.path.join(CACHE, "candidate_ids.json")
     if not os.path.exists(path):
@@ -1185,9 +1160,8 @@ def fetch_osmose():
         )
         return None
 
-    # Bandingkan dengan snapshot sekitar 24 jam lalu untuk melihat yang baru.
-    # Snapshot hanya disimpan bila semua level berhasil, agar kegagalan parsial
-    # tidak menjadi baseline yang menghasilkan lonjakan palsu sehari kemudian.
+    # Bandingkan dengan snapshot ~24 jam lalu untuk lihat yang baru.
+    # Snapshot disimpan hanya bila semua level berhasil (hindari baseline parsial).
     snap_path = os.path.join(CACHE, "osmose_snapshots.json")
     snaps = []
     if os.path.exists(snap_path):
@@ -1209,8 +1183,7 @@ def fetch_osmose():
     valid_snaps = []
     for s in snaps:
         try:
-            # Hanya snapshot format baru (v2, ditulis utuh) yang layak menjadi baseline;
-            # snapshot lama yang mungkin parsial dibuang sekali saat transisi deploy.
+            # Hanya snapshot v2 layak jadi baseline.
             if (
                 isinstance(s, dict)
                 and s.get("v") == 2
@@ -1224,7 +1197,7 @@ def fetch_osmose():
     snaps = valid_snaps
     counts_now = {k: v["count"] for k, v in current.items()}
 
-    # Baseline: snapshot berumur >= 20 jam yang paling dekat ke 24 jam lalu
+    # Baseline: snapshot >=20 jam, terdekat 24 jam lalu.
     target = NOW - timedelta(hours=24)
     eligible = [s for s in snaps if parse_time(s["time"]) <= NOW - timedelta(hours=20)]
     base = min(
@@ -1282,7 +1255,7 @@ def _forum_topic(t, source):
 
 
 def fetch_forum():
-    topics = {}
+    topics: dict[str, Any] = {}
     malformed = 0
 
     # a) Topik di kategori Indonesia yang ada aktivitas dalam 24 jam
@@ -1412,16 +1385,13 @@ def fetch_forum():
 
 
 def fetch_notes(provinces, regencies=None):
-    """Catatan yang dibuka atau ditutup dalam 24 jam terakhir.
+    """Catatan dibuka/ditutup dalam 24 jam terakhir.
 
-    API membatasi luas kotak (25 derajat persegi), jadi wilayah Indonesia
-    dipecah menjadi kotak 5 x 5 derajat. Kotak yang tidak menyentuh provinsi
-    mana pun dilewati. Kabupaten/kota (ADM2) bila tersedia dicatat sebagai
-    ``regency`` untuk ditampilkan; provinsi tetap dicatat sebagai cadangan
-    bila titik catatan jatuh di luar poligon ADM2 tersederhanakan.
+    Indonesia dipecah kotak 5x5 derajat (API batasi 25 derajat persegi).
+    Kotak tanpa provinsi dilewati. ADM2 = regency, provinsi = cadangan.
     """
     minx, miny, maxx, maxy = INDONESIA_BBOX
-    notes = {}
+    notes: dict[str, Any] = {}
     skipped_notes = 0
     x = minx
     while x < maxx:
@@ -1497,7 +1467,7 @@ def fetch_notes(provinces, regencies=None):
                 skipped_notes += 1
                 continue
             lon, lat = coords[0], coords[1]
-            # Koordinat harus numerik; round() di bawah akan melempar bila tidak.
+            # Koordinat harus numerik; round() melempar bila tidak.
             prov = region_of(lon, lat, provinces)
             if not prov:
                 continue
@@ -1670,7 +1640,7 @@ def fetch_tasking_manager():
                     file=sys.stderr,
                 )
             return {
-                "active_24h": sum(r["active_24h"] for r in rows),
+                "active_24h": sum(int(r["active_24h"]) for r in rows),
                 "projects": rows[:10],
             }
         except Exception as e:  # noqa: BLE001 - host gagal tidak membatalkan host cadangan
@@ -1690,7 +1660,7 @@ def load_organised_teams():
         return {}
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
-    teams = {}
+    teams: dict[str, Any] = {}
     for team, users in data.items():
         if team.startswith("_"):
             continue
@@ -1811,10 +1781,9 @@ WIB = timezone(timedelta(hours=7))
 
 
 def _snapshot_date(now_wib):
-    """Tanggal snapshot bulanan untuk waktu WIB tertentu.
+    """Tanggal snapshot bulanan (WIB).
 
-    Run jam 00 WIB (dan catch-up jam 01 WIB bila file kemarin belum ada)
-    memotret hari kalender WIB sebelumnya; selain itu None (tidak memotret).
+    Run 00/01 WIB memotret hari WIB sebelumnya; selain itu None.
     """
     if now_wib.hour not in (0, 1):
         return None
@@ -1822,9 +1791,9 @@ def _snapshot_date(now_wib):
 
 
 def _day_bounds_wib(date_str):
-    """Batas [awal, akhir) hari kalender WIB sebagai datetime UTC.
+    """Batas [awal, akhir) hari WIB sebagai UTC.
 
-    00:00 WIB = 17:00 UTC hari sebelumnya; batas akhir = awal + 24 jam.
+    00:00 WIB = 17:00 UTC hari sebelumnya; akhir = awal + 24 jam.
     """
     start_wib = datetime.strptime(date_str, "%Y-%m-%d").replace(tzinfo=WIB)
     start_utc = start_wib.astimezone(UTC)
@@ -1832,11 +1801,10 @@ def _day_bounds_wib(date_str):
 
 
 def _cs_day_counts(summary, start_utc, end_utc):
-    """(changes, added, covered) untuk elemen yang timestamp-nya di dalam hari.
+    """(changes, added, covered) untuk elemen dengan timestamp di dalam hari.
 
-    Bucket per-menit adalah timestamp UTC ("YYYY-MM-DDTHH:MM"); hanya bucket
-    yang string menitnya di dalam [awal, akhir) hari (UTC) yang dihitung.
-    Bucket "" (tanpa timestamp) tidak diatribusikan ke hari mana pun.
+    Bucket UTC YYYY-MM-DDTHH:MM dalam [awal, akhir) dihitung; bucket ""
+    tidak diatribusikan ke hari.
     """
     changes = added = 0
     covered = False
@@ -1863,15 +1831,11 @@ def _cs_day_counts(summary, start_utc, end_utc):
 
 
 def _write_monthly_snapshot(id_cs, summaries, users, now):
-    """Simpan potret per-user untuk SATU hari kalender WIB penuh.
+    """Simpan potret per-user untuk satu hari kalender WIB penuh.
 
-    Atribusi berdasarkan timestamp aktual, bukan jendela bergulir: elemen
-    dihitung pada hari kalender WIB dari timestamp-nya, changeset dihitung
-    pada hari created_at (UTC->WIB). Elemen 00:01 WIB masuk hari barunya;
-    tidak ada yang nyasar ke hari tetangga maupun dobel antar-potret.
-    Satu file per tanggal di cache/monthly/, dari run pertama jam 00 WIB
-    (catch-up jam 01 WIB bila file belum ada). Kegagalan tulis dicatat
-    tanpa membatalkan build (seperti cache diff lain).
+    Atribusi per timestamp elemen (bukan jendela bergulir). Satu file per
+    tanggal di cache/monthly/ (run 00 WIB, catch-up 01 WIB). Gagal tulis
+    dicatat, tidak membatalkan build. Retensi 400 hari.
     """
     try:
         now_wib = now.astimezone(WIB)
@@ -1885,7 +1849,7 @@ def _write_monthly_snapshot(id_cs, summaries, users, now):
         day_start, day_end = _day_bounds_wib(date_str)
         # Gabungkan ringkasan per changeset (satu changeset bisa tersebar
         # di beberapa file jam); day-count dihitung dari bucket menit gabungan.
-        by_cs = {}
+        by_cs: dict[int, list[Any]] = {}
         for summ in summaries:
             if not isinstance(summ, dict):
                 continue
@@ -1896,7 +1860,7 @@ def _write_monthly_snapshot(id_cs, summaries, users, now):
                     continue
                 if cid in id_cs:
                     by_cs.setdefault(cid, []).append(s)
-        day_per_user = defaultdict(
+        day_per_user: defaultdict[str, dict[str, Any]] = defaultdict(
             lambda: {
                 "changes": 0,
                 "changesets": 0,
@@ -1932,8 +1896,7 @@ def _write_monthly_snapshot(id_cs, summaries, users, now):
                                             cur[action][k] = cur[action].get(k, 0) + v
             changes, added, covered = _cs_day_counts(merged, day_start, day_end)
             if not covered:
-                # Tanpa rincian diff: Perubahan ikut changes_count changeset,
-                # Data Baru 0 (sama seperti aturan dashboard).
+                # Tanpa rincian diff: pakai changes_count changeset, Data Baru 0.
                 changes = cs.get("changes_count") or 0
                 if type(changes) is not int or changes < 0:
                     changes = 0
@@ -1947,7 +1910,7 @@ def _write_monthly_snapshot(id_cs, summaries, users, now):
             u["name"] = (
                 rec["name"] if isinstance(rec, dict) and rec.get("name") else name
             )
-        out_users = {}
+        out_users: dict[str, Any] = {}
         for uid_key, v in day_per_user.items():
             if not (
                 type(v["changes"]) is int
@@ -1976,7 +1939,7 @@ def _write_monthly_snapshot(id_cs, summaries, users, now):
             ensure_ascii=False,
         )
         print(f"  Snapshot bulanan {date_str}: {len(out_users)} pengguna")
-        # Buang potret lama (retensi sejalan history.json: 366 hari)
+        # Buang potret lama (retensi 400 hari).
         cutoff = now_wib.date() - timedelta(days=400)
         for fname in os.listdir(MONTHLY_DIR):
             try:
@@ -2001,6 +1964,56 @@ def _opsional(nama, fn):
         return None
 
 
+def _load_previous_data(path):
+    """Muat data.json run lalu sebagai baseline perbandingan peringkat.
+
+    Dibaca sebelum ditimpa. None bila belum ada/run pertama atau rusak.
+    """
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception as e:  # noqa: BLE001 - berkas rusak tidak membatalkan build
+        print(
+            f"  ! Data sebelumnya tidak bisa dibaca ({e}); perbandingan peringkat dilewati",
+            file=sys.stderr,
+        )
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _peta_peringkat(daftar, kunci):
+    """Map kunci tampilan -> peringkat (1-based) dari satu daftar ranked."""
+    peta = {}
+    if not isinstance(daftar, list):
+        return peta
+    for i, entri in enumerate(daftar, 1):
+        if isinstance(entri, dict) and entri.get(kunci) is not None:
+            peta[entri[kunci]] = i
+    return peta
+
+
+def _sematkan_prev_rank(rows, prev_data, nama_daftar, kunci):
+    """Tempelkan prev_rank (int atau None) dan stabil (bool) pada setiap baris.
+
+    stabil True = entri juga diam di peringkat yang sama run lalu.
+    """
+    peta = _peta_peringkat(prev_data.get(nama_daftar) if prev_data else None, kunci)
+    prev_list = prev_data.get(nama_daftar) if prev_data else None
+    stabil = {}
+    if isinstance(prev_list, list):
+        for i, entri in enumerate(prev_list, 1):
+            k = entri.get(kunci)
+            if k is not None:
+                stabil[k] = entri.get("prev_rank") == i
+    for r in rows:
+        if isinstance(r, dict):
+            key = r.get(kunci)
+            r["prev_rank"] = peta.get(key)
+            r["stabil"] = bool(key is not None and stabil.get(key))
+
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description="24hoursosmstatsindonesia - pengolah data"
@@ -2018,25 +2031,24 @@ def main():
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
     os.makedirs(CACHE, exist_ok=True)
+    # Data run lalu sebagai baseline ranking; dibaca sebelum out_path ditimpa.
+    prev_data = _load_previous_data(out_path)
     print(f"Jendela: {iso(START)} s/d {iso(NOW)}")
 
     provinces = load_provinces()
     if not provinces:
         raise RuntimeError("Batas provinsi kosong; build dibatalkan")
-    # Batas kabupaten/kota bersifat opsional: tanpa ADM2 kartu kabupaten/kota
-    # kosong, tetapi statistik lain tetap jalan.
+    # Batas kabupaten/kota opsional: tanpa ADM2 kartu kosong, statistik lain tetap jalan.
     regencies = _opsional("Batas kabupaten/kota", load_regencies)
 
-    # Pada run potret bulanan (00/01 WIB), lebarkan fetch ke awal hari kalender
-    # WIB target agar changeset yang dibuat setelah tengah malam ikut; loop
-    # agregasi dashboard tetap menyaringnya keluar (guard per-changeset).
+    # Run potret (00/01 WIB): lebarkan fetch ke awal hari WIB target; agregasi saring guard per-changeset.
     _snap_date = _snapshot_date(NOW.astimezone(WIB))
     fetch_start = _day_bounds_wib(_snap_date)[0] if _snap_date else None
     if fetch_start is not None and fetch_start >= START:
         fetch_start = None
 
     print("1. Changeset ...")
-    # Provinsi dan changeset adalah inti: kegagalan keduanya membatalkan build.
+    # Provinsi dan changeset inti; kegagalan membatalkan build.
     raw_cs = fetch_changesets(fetch_start)
     candidate_ids = {cs["id"] for cs in raw_cs}
     changesets = assign_provinces(raw_cs, provinces, regencies)
@@ -2051,11 +2063,11 @@ def main():
     _save_candidate_union(candidate_union, candidate_ids)
     summaries, hours_failed = load_hour_summaries(candidate_ids | set(candidate_union))
 
-    actions = {a: Counter() for a in ("create", "modify", "delete")}
-    cs_actions = defaultdict(
+    actions: dict[str, Any] = {a: Counter() for a in ("create", "modify", "delete")}
+    cs_actions: defaultdict[int, Any] = defaultdict(
         Counter
     )  # per changeset: create/modify/delete dalam jendela
-    tags = Counter()
+    tags: Counter[Any] = Counter()
     hours = [0] * 24
     start_min = iso(START)[:16]
     end_min = iso(NOW)[:16]
@@ -2076,7 +2088,7 @@ def main():
                 _apply_summary_entry(
                     s, start_min, end_min, actions, cs_actions[cid], tags, hours
                 )
-            except Exception as e:  # noqa: BLE001 - satu entri korup dicatat, agregasi lain lanjut
+            except Exception as e:  # noqa: BLE001 - entri korup dicatat, agregasi lain lanjut
                 apply_failures.append(cs_id)
                 print(
                     f"  ! Entri ringkasan changeset {cs_id} gagal diterapkan: {e}",
@@ -2122,7 +2134,7 @@ def main():
         if created_dt >= cutoff:
             new_uids.add(uid)
 
-    per_user = defaultdict(
+    per_user: defaultdict[str, dict[str, Any]] = defaultdict(
         lambda: {
             "changes": 0,
             "changesets": 0,
@@ -2134,19 +2146,22 @@ def main():
             "uid": None,
         }
     )
-    per_prov = defaultdict(lambda: {"changes": 0, "changesets": 0, "users": set()})
-    per_reg = defaultdict(
+    per_prov: defaultdict[str, dict[str, Any]] = defaultdict(
+        lambda: {"changes": 0, "changesets": 0, "users": set()}
+    )
+    per_reg: defaultdict[str, dict[str, Any]] = defaultdict(
         lambda: {"changes": 0, "changesets": 0, "users": set(), "provinces": Counter()}
     )
     discussions, hashtags, editors = [], Counter(), Counter()
     points, flagged = [], []
     no_comment = 0
     teams = load_organised_teams()
-    team_stats = defaultdict(lambda: {"changes": 0, "changesets": 0, "users": set()})
+    team_stats: defaultdict[str, dict[str, Any]] = defaultdict(
+        lambda: {"changes": 0, "changesets": 0, "users": set()}
+    )
 
     for cs in changesets:
-        # Guard fetch lebar (run potret): changeset yang dibuat sebelum
-        # jendela dashboard hanya untuk snapshot kalender, bukan dashboard.
+        # Guard fetch lebar (run potret): changeset sebelum jendela = snapshot kalender, bukan dashboard.
         if fetch_start is not None:
             try:
                 if parse_time(cs.get("created_at") or "") < START:
@@ -2155,10 +2170,7 @@ def main():
                 pass
         name = cs.get("user", "?")
         uid = cs.get("uid")
-        # Perubahan hanya dari diff (jendela 24 jam); changeset tak tercakup
-        # ringkasan jam menyumbang 0 ke hitungan per-user/provinsi/kabupaten/
-        # points agar semua total menyusudir ke summary.changes. Team share
-        # tetap memakai diff_n saja (konsisten dengan total_changes berbasis diff).
+        # Perubahan hanya dari diff (jendela 24 jam); changeset tak tercakup = 0. Team share pakai diff_n saja.
         acts = cs_actions.get(cs["id"], Counter())
         diff_n = sum(acts.values())
         covered = cs["id"] in covered_ids
@@ -2176,8 +2188,7 @@ def main():
         u = per_user[user_key]
         u["changes"] += n
         u["changesets"] += 1
-        # Data Baru hanya dari diff (fallback changes_count tak punya rincian
-        # create/modify/delete); changeset tak ter-cover menyumbang 0 di sini.
+        # Data Baru hanya dari diff; changeset tak ter-cover = 0.
         if covered:
             u["added"] += acts["create"]
             u["modified"] += acts["modify"]
@@ -2257,7 +2268,7 @@ def main():
             ts["changesets"] += 1
             ts["users"].add(user_key)
 
-    new_mappers = []
+    new_mappers: list[dict[str, Any]] = []
     for uid in new_uids:
         u = users[uid]
         pu = per_user.get(uid, {})
@@ -2327,7 +2338,7 @@ def main():
             }
             for k, v in per_prov.items()
         ),
-        key=lambda r: -r["changes"],
+        key=lambda r: -int(r["changes"]),
     )[:10]
 
     top_reg = sorted(
@@ -2341,7 +2352,7 @@ def main():
             }
             for k, v in per_reg.items()
         ),
-        key=lambda r: -r["changes"],
+        key=lambda r: -int(r["changes"]),
     )[:10]
 
     action_out = {
@@ -2353,8 +2364,7 @@ def main():
         }
         for a, c in actions.items()
     }
-    # Total perubahan adalah jumlah aksi diff dalam jendela yang sama, agar konsisten
-    # dengan rincian dibuat/diubah/dihapus dan dengan tren (bukan changes_count seumur)
+    # Total perubahan = jumlah aksi diff dalam jendela (konsisten dengan tren).
     total_changes = sum(v["total"] for v in action_out.values())
 
     history_summary = {
@@ -2429,14 +2439,62 @@ def main():
                 }
                 for k, v in team_stats.items()
             ),
-            key=lambda r: -r["changes"],
+            key=lambda r: -int(r["changes"]),
         ),
         "organised_configured": bool(teams),
         "forum": forum,
     }
 
-    # Gerbang publikasi: validasi di memori dulu; inti yang gagal sudah naik
-    # sebagai exception sebelum titik ini, jadi tidak ada tulis parsial.
+    # Tempelkan prev_rank (indikator naik/turun) per baris ranked; null = baru/tanpa data lalu.
+    _sematkan_prev_rank(
+        out.get("top_contributors") or [], prev_data, "top_contributors", "user"
+    )
+    _sematkan_prev_rank(out.get("top_adders") or [], prev_data, "top_adders", "user")
+    _sematkan_prev_rank(
+        out.get("top_modifiers") or [], prev_data, "top_modifiers", "user"
+    )
+    _sematkan_prev_rank(
+        out.get("top_deleters") or [], prev_data, "top_deleters", "user"
+    )
+    _sematkan_prev_rank(
+        out.get("top_provinces") or [], prev_data, "top_provinces", "province"
+    )
+    _sematkan_prev_rank(
+        out.get("top_regencies") or [], prev_data, "top_regencies", "regency"
+    )
+    _sematkan_prev_rank(
+        out.get("organised_editing") or [],
+        prev_data,
+        "organised_editing",
+        "team",
+    )
+    # Osmose: bandingkan judul issue dengan daftar yang sama pada run sebelumnya.
+    osmose = out.get("osmose")
+    if isinstance(osmose, dict):
+        prev_osmose = prev_data.get("osmose") if isinstance(prev_data, dict) else None
+        prev_list = None
+        if isinstance(prev_osmose, dict):
+            cand = prev_osmose.get("top_new")
+            prev_list = (
+                cand if isinstance(cand, list) and cand else prev_osmose.get("top_open")
+            )
+        peta = _peta_peringkat(prev_list, "title")
+        stabil = {}
+        if isinstance(prev_list, list):
+            for i, entri in enumerate(prev_list, 1):
+                k = entri.get("title")
+                if k is not None:
+                    stabil[k] = entri.get("prev_rank") == i
+        for daftar in ("top_new", "top_open"):
+            lst = osmose.get(daftar)
+            if isinstance(lst, list):
+                for r in lst:
+                    if isinstance(r, dict):
+                        key = r.get("title")
+                        r["prev_rank"] = peta.get(key)
+                        r["stabil"] = bool(key is not None and stabil.get(key))
+
+    # Gerbang publikasi: validasi in-memory; inti gagal sudah naik exception, tidak ada tulis parsial.
     try:
         from osmstatsindonesia.check_output import validasi as _validasi_out
 

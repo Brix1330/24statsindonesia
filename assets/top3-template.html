@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" dir="ltr">
 <head>
 <meta charset="utf-8">
 <title>Top 3 Mapper {{MONTH_YEAR}}</title>
@@ -78,7 +78,7 @@
   }
   .card.runner .stat { font-size: 24px; padding: 6px 0; }
   .stat .value { font-weight: 600; color: #161b22; }
-  .stat .label { font-weight: 400; color: #5a6775; }
+  .stat .truncate { font-weight: 400; color: #5a6775; }
   footer {
     position: absolute; left: 0; right: 0; bottom: 18px;
     text-align: center;
@@ -99,9 +99,9 @@
         <div class="badge b1">1</div>
         <div class="username">{{WINNER_NAME}}</div>
         <div class="stats">
-          <div class="stat"><span class="value">{{WINNER_CHANGESETS}}</span><span class="label">Unggahan</span></div>
-          <div class="stat"><span class="value">{{WINNER_CHANGES}}</span><span class="label">Perubahan</span></div>
-          <div class="stat"><span class="value">{{WINNER_ADDED}}</span><span class="label">Data Baru</span></div>
+          <div class="stat"><span class="value">{{WINNER_CHANGESETS}}</span><span class="truncate">Unggahan</span></div>
+          <div class="stat"><span class="value">{{WINNER_CHANGES}}</span><span class="truncate">Perubahan</span></div>
+          <div class="stat"><span class="value">{{WINNER_ADDED}}</span><span class="truncate">Data Baru</span></div>
         </div>
       </section>
       <div class="row-pair">
@@ -109,18 +109,18 @@
           <div class="badge b2">2</div>
           <div class="username">{{SECOND_NAME}}</div>
           <div class="stats">
-            <div class="stat"><span class="value">{{SECOND_CHANGESETS}}</span><span class="label">Unggahan</span></div>
-            <div class="stat"><span class="value">{{SECOND_CHANGES}}</span><span class="label">Perubahan</span></div>
-            <div class="stat"><span class="value">{{SECOND_ADDED}}</span><span class="label">Data Baru</span></div>
+            <div class="stat"><span class="value">{{SECOND_CHANGESETS}}</span><span class="truncate">Unggahan</span></div>
+            <div class="stat"><span class="value">{{SECOND_CHANGES}}</span><span class="truncate">Perubahan</span></div>
+            <div class="stat"><span class="value">{{SECOND_ADDED}}</span><span class="truncate">Data Baru</span></div>
           </div>
         </section>
         <section class="card runner">
           <div class="badge b3">3</div>
           <div class="username">{{THIRD_NAME}}</div>
           <div class="stats">
-            <div class="stat"><span class="value">{{THIRD_CHANGESETS}}</span><span class="label">Unggahan</span></div>
-            <div class="stat"><span class="value">{{THIRD_CHANGES}}</span><span class="label">Perubahan</span></div>
-            <div class="stat"><span class="value">{{THIRD_ADDED}}</span><span class="label">Data Baru</span></div>
+            <div class="stat"><span class="value">{{THIRD_CHANGESETS}}</span><span class="truncate">Unggahan</span></div>
+            <div class="stat"><span class="value">{{THIRD_CHANGES}}</span><span class="truncate">Perubahan</span></div>
+            <div class="stat"><span class="value">{{THIRD_ADDED}}</span><span class="truncate">Data Baru</span></div>
           </div>
         </section>
       </div>

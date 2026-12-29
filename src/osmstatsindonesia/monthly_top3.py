@@ -3,16 +3,15 @@
 Agregasi Top 3 Mapper bulanan dari potret harian cache/monthly/.
 
 Potret ditulis build_stats.py sekali sehari (run 00 WIB, catch-up 01 WIB)
-sebagai {date, generated_at, window, users}. Skrip ini menjumlahkan satu
-bulan kalender WIB, mengurutkan berdasarkan total perubahan (lalu
-changeset, lalu nama), dan menulis tiga berkas ke folder output:
-  - top3.html     halaman 1080x1080 siap screenshot (Chrome headless)
-  - notes.md      badan rilis GitHub (tabel peringkat + metodologi)
-  - top3.json     data audit peringkat
+ sebagai {date, generated_at, window, users}. Menjumlahkan satu bulan
+ kalender WIB, urutkan total perubahan (lalu changeset, lalu nama), tulis
+ tiga berkas ke folder output:
+   - top3.html halaman 1080x1080 siap screenshot (Chrome headless)
+   - notes.md badan rilis GitHub (tabel peringkat + metodologi)
+   - top3.json data audit peringkat
 
-Gerbang kelengkapan: lebih dari 2 hari potret hilang dalam bulan target
-membatalkan proses (exit != 0) agar penghargaan tidak diumumkan dari
-data bolong. Rilis dibuat oleh workflow, bukan skrip ini.
+Gerbang kelengkapan: >2 hari potret hilang dalam bulan target membatalkan
+proses (exit != 0). Rilis dibuat oleh workflow, bukan skrip ini.
 
 Hanya pustaka standar Python.
 """
@@ -25,11 +24,12 @@ import os
 import re
 import sys
 from datetime import UTC, datetime, timedelta, timezone
+from urllib.parse import quote as urlquote
 
 from osmstatsindonesia import ROOT
 from osmstatsindonesia.build_stats import ADMIN_USERS, MOD_USERS
 
-# Pengguna yang dikecualikan dari penghargaan Top 3 Mapper bulanan.
+# Pengguna dikecualikan dari penghargaan Top 3 Mapper bulanan.
 EXCLUDED_USERS = ADMIN_USERS | MOD_USERS
 
 MONTHLY_DIR = os.path.join(ROOT, "cache", "monthly")
@@ -104,8 +104,7 @@ def parse_month_id(s):
 def load_snapshots(monthly_dir, year, month):
     """Potret harian satu bulan: {tanggal: dict potret mentah}.
 
-    Berkas tak terbaca/rusak dilewati dengan catatan (diperlakukan sebagai
-    hari hilang oleh gerbang kelengkapan).
+    Berkas tak terbaca/rusak dilewati (hari hilang menurut gerbang kelengkapan).
     """
     prefix = f"{year:04d}-{month:02d}-"
     found = {}
@@ -134,7 +133,7 @@ def aggregate(snapshots):
     """Jumlahkan potret harian per pengguna.
 
     Kunci uid bila ada, selain itu nama. Entri tak valid dilewati.
-    Mengembalikan dict kunci -> {name, uid, changes, changesets, added}.
+    Kembalikan dict kunci -> {name, uid, changes, changesets, added}.
     """
     totals = {}
     for date_str in sorted(snapshots):
@@ -179,7 +178,7 @@ def aggregate(snapshots):
 def rank_top3(totals):
     """Peringkat: total perubahan menang, lalu changeset, lalu nama (a-z).
 
-    Pengguna dalam EXCLUDED_USERS dikecualikan dari hasil ranking.
+    Pengguna dalam EXCLUDED_USERS dikecualikan.
     """
     filtered = [r for r in totals.values() if r["name"] not in EXCLUDED_USERS]
     rows = sorted(
@@ -209,18 +208,17 @@ def site_display(url):
 
 
 def file_uri(path):
-    # urllib.request.path2pathname-style: quote agar #, ?, spasi aman di CSS url()
+    # Quote agar #, ?, spasi aman di CSS url().
     from urllib.parse import quote
 
     return "file://" + quote(os.path.abspath(path).replace("\\", "/"))
 
 
 def build_html(template_text, top3, month_upper, footer_site, bg_uri):
-    """Isi token template dalam satu lintasan; nama pengguna selalu di-escape.
+    """Isi token template dalam satu lintasan; nama pengguna di-escape.
 
-    Substitusi satu lintasan (re.sub + lookup) memastikan nilai yang sudah
-    terisi tidak pernah dipindai ulang, sehingga nama pengguna yang memuat
-    literal token (mis. {{SECOND_NAME}}) tidak tertukar token lain.
+    Substitusi satu lintasan mencegah nilai terisi dipindai ulang, jadi nama
+    pengguna dengan literal token tidak tertukar.
     """
     values = {
         "{{MONTH_YEAR}}": html.escape(month_upper),
@@ -242,11 +240,10 @@ def build_html(template_text, top3, month_upper, footer_site, bg_uri):
 
 
 def release_image_url(month_id):
-    """URL aset gambar rilis, dibangun dari repo yang sedang berjalan.
+    """URL aset gambar rilis dari repo yang sedang berjalan.
 
-    Aset rilis selalu hidup di github.com (custom domain situs tidak
-    berpengaruh). Fork otomatis benar karena owner/repo diambil dari
-    GITHUB_REPOSITORY; di luar Actions fallback ke repo ini.
+    Aset rilis di github.com (custom domain situs tidak berpengaruh). Fork
+    otomatis benar lewat GITHUB_REPOSITORY; di luar Actions fallback ke repo ini.
     """
     owner, _, name = os.environ.get("GITHUB_REPOSITORY", "").partition("/")
     if not (owner and name):
@@ -263,6 +260,10 @@ def md_name(name):
     return " ".join(cleaned.split()).strip() or "?"
 
 
+def _osm_profile_url(name):
+    return "https://www.openstreetmap.org/user/" + urlquote(str(name), safe="")
+
+
 def build_notes(top3, month_title, present_days, total_days, url, image_url=None):
     lines = [
         f"## Top 3 Mapper {month_title}",
@@ -277,9 +278,10 @@ def build_notes(top3, month_title, present_days, total_days, url, image_url=None
     ]
     medals = ["🥇", "🥈", "🥉"]
     for i, r in enumerate(top3[:3], 1):
+        name = md_name(r["name"])
         lines.append(
-            f"| {medals[i - 1]} {i} | {md_name(r['name'])} | {fmt(r['changes'])} | "
-            f"{fmt(r['changesets'])} | {fmt(r['added'])} |"
+            f"| {medals[i - 1]} {i} | [{name}]({_osm_profile_url(r['name'])}) | "
+            f"{fmt(r['changes'])} | {fmt(r['changesets'])} | {fmt(r['added'])} |"
         )
     lines += [
         "",
