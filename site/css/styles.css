@@ -307,6 +307,19 @@ section.group > h2 {
   white-space: nowrap;
 }
 
+.rail-lang {
+  display: none;
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+
+.rail-lang .lang-switch {
+  width: 100%;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .rail-item:hover {
     color: var(--color-text);
@@ -947,6 +960,11 @@ br + .tag,
   -webkit-user-drag: none;
 }
 
+.btn--small {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-caption);
+}
+
 button,
 [role="button"] {
   font-family: inherit;
@@ -1262,24 +1280,56 @@ footer {
     max(clamp(var(--space-5), 4vw, var(--space-10)), env(safe-area-inset-right))
     calc(env(safe-area-inset-bottom) + var(--space-6))
     max(clamp(var(--space-5), 4vw, var(--space-10)), env(safe-area-inset-left));
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "text button";
   align-items: center;
   gap: var(--space-3) var(--space-5);
 }
 
 .footer-text {
+  grid-area: text;
   margin: 0;
+  min-width: 0;
 }
 
 .to-top-row {
-  margin-left: auto;
+  grid-area: button;
+  margin: 0;
+  justify-self: end;
+}
+
+.to-top-icon {
+  display: inline-flex;
+  flex: none;
+  width: 24px;
+  justify-content: center;
+}
+
+#to-top {
+  /* Stable width and icon position across languages. */
+  min-width: 9rem;
+  justify-content: flex-start;
+}
+
+#to-top .to-top-label {
+  /* Center the label in the space left by the fixed icon. */
+  flex: 1;
+  min-width: 0;
+  text-align: center;
 }
 
 @media (max-width: 600px) {
+  footer {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "button"
+      "text";
+    gap: var(--space-3);
+  }
+
   .to-top-row {
-    order: -1;
-    margin-inline: auto;
+    justify-self: center;
   }
 }
 
@@ -1350,6 +1400,12 @@ footer {
   }
   .rail-item {
     border-radius: var(--radius-md);
+  }
+  .rail-lang {
+    display: block;
+  }
+  .lang-switch--top {
+    display: none;
   }
 }
 

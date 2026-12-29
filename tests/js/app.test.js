@@ -26,7 +26,7 @@ const {
   fmtDateTime,
   fmtWindow,
   timeAgo,
-} = require("../../site/app.js");
+} = require("../../site/js/app.js");
 
 // --- P0: esc / safeUrl -------------------------------------------------------
 
@@ -552,11 +552,13 @@ test("kontrak: kunci normalizeData(sample) ⊆ KUNCI_WAJIB ∪ {sample} dan semu
   ];
   const raw = JSON.parse(
     fs.readFileSync(
-      path.join(__dirname, "..", "..", "site", "sample.data.json"),
+      path.join(__dirname, "..", "..", "site", "data", "sample.data.json"),
       "utf8",
     ),
   );
+
   const d = normalizeData(raw);
+
   // Tak ada kunci liar di luar kontrak Python (selain "sample" opsional),
   // dan setiap kunci wajib yang dibaca render benar-benar ada di hasil.
   for (const k of Object.keys(d))
@@ -571,12 +573,14 @@ test("kontrak: kunci normalizeData(sample) ⊆ KUNCI_WAJIB ∪ {sample} dan semu
 test("kontrak: sample.data.json ternormalisasi mempertahankan field KPI kritis", () => {
   const raw = JSON.parse(
     fs.readFileSync(
-      path.join(__dirname, "..", "..", "site", "sample.data.json"),
+      path.join(__dirname, "..", "..", "site", "data", "sample.data.json"),
       "utf8",
     ),
   );
+
   const d = normalizeData(raw);
-  // Nilai contoh saat ini (site/sample.data.json): bila fixture berubah dan
+
+  // Nilai contoh saat ini (site/data/sample.data.json): bila fixture berubah dan
   // uji ini gagal, perbarui angka pin di bawah mengikuti fixture.
   assert.equal(d.summary.contributors, 180);
   assert.equal(d.summary.changesets, 420);
@@ -628,10 +632,11 @@ test("kontrak: sample.data.json ternormalisasi mempertahankan field KPI kritis",
 // me-esc), dan jumlah kemunculan setiap sink diduplikasi dipin persis.
 // Bila render diubah sah-sah saja, perbarui daftar pin di bawah mengikuti kode.
 // APP_JS_PATH memungkinkan pengujian salinan sementara (mutasi esc dihapus)
-// tanpa menyentuh berkas repo; default membaca site/app.js asli.
+// tanpa menyentuh berkas repo; default membaca site/js/app.js asli.
 
 const APP_JS_PATH =
-  process.env.APP_JS_PATH || path.join(__dirname, "..", "..", "site", "app.js");
+  process.env.APP_JS_PATH ||
+  path.join(__dirname, "..", "..", "site", "js", "app.js");
 const appSrc = fs.readFileSync(APP_JS_PATH, "utf8");
 const appLines = appSrc.split("\n");
 
