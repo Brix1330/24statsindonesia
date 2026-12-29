@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 24 jam OSM Indonesia — pengolah data OSM 24 jam terakhir.
-Menulis site/data.json. Hanya pustaka standar Python.
+Menulis site/data/data.json. Hanya pustaka standar Python.
 Sumber: OSM API (changesets, users), replikasi planet.osm, Osmose,
 geoBoundaries (batas provinsi/kabupaten, di-cache).
 """
@@ -2019,7 +2019,9 @@ def parse_args():
         description="24hoursosmstatsindonesia - pengolah data"
     )
     parser.add_argument(
-        "--out", default=DEFAULT_OUT, help="Output file path (default: site/data.json)"
+        "--out",
+        default=DEFAULT_OUT,
+        help="Output file path (default: site/data/data.json)",
     )
     return parser.parse_args()
 

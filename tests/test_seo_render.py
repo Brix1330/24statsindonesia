@@ -36,8 +36,8 @@ INDEX_HTML = """<!doctype html>
 <link rel="canonical" href="{{SITE_URL}}">
 <meta name="google-site-verification" content="{{GOOGLE_SITE_VERIFICATION}}">
 <meta property="og:url" content="{{SITE_URL}}">
-<meta property="og:image" content="{{SITE_URL}}og.png">
-<meta name="twitter:image" content="{{SITE_URL}}og.png">
+<meta property="og:image" content="{{SITE_URL}}assets/og.png">
+<meta name="twitter:image" content="{{SITE_URL}}assets/og.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -206,11 +206,11 @@ class SeoRenderTest(unittest.TestCase):
         )
         self.assertEqual(
             _attr(html, r'property="og:image" content="([^"]*)"'),
-            BASE_NORMAL + "og.png",
+            BASE_NORMAL + "assets/og.png",
         )
         self.assertEqual(
             _attr(html, r'name="twitter:image" content="([^"]*)"'),
-            BASE_NORMAL + "og.png",
+            BASE_NORMAL + "assets/og.png",
         )
         self.assertEqual(
             _attr(html, r'name="google-site-verification" content="([^"]*)"'),

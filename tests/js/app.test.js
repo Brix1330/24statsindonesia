@@ -623,7 +623,7 @@ test("kontrak: sample.data.json ternormalisasi mempertahankan field KPI kritis",
 
 // --- P2: wiring statik esc() pada sink render -------------------------------
 //
-// Kontrak: blok render DOM (~800 baris di site/app.js) tidak pernah tereksekusi
+// Kontrak: blok render DOM (~800 baris di site/js/app.js) tidak pernah tereksekusi
 // oleh node --test, yang hanya mengimpor helper murni. Menghapus esc() pada
 // satu sink username/judul/komentar akan lolos semua uji perilaku di atas —
 // itulah survivor N20. Uji statik ini membaca sumber app.js dan memin setiap

@@ -5,7 +5,7 @@
 Dijalankan GitHub Actions setiap jam SETELAH build_stats.py. Mengganti
 {{SITE_URL}} di site/index.html, site/robots.txt, dan site/sitemap.xml
 dengan URL situs aktif, lalu segarkan <lastmod> sitemap dari generated_at
-di site/data.json.
+di site/data/data.json.
 
 URL dari sumber pertama yang tersedia:
   1. Env SITE_URL (repo variable; isi stub untuk custom domain,
@@ -161,17 +161,17 @@ def main():
     )
     html = re.sub(
         r'(<meta[^>]*property="og:image"[^>]*content=")[^"]*(")',
-        lambda m: m.group(1) + base_attr + "og.png" + m.group(2),
+        lambda m: m.group(1) + base_attr + "assets/og.png" + m.group(2),
         html,
     )
     html = re.sub(
         r'(<meta[^>]*property="og:image:secure_url"[^>]*content=")[^"]*(")',
-        lambda m: m.group(1) + base_attr + "og.png" + m.group(2),
+        lambda m: m.group(1) + base_attr + "assets/og.png" + m.group(2),
         html,
     )
     html = re.sub(
         r'(<meta[^>]*name="twitter:image"[^>]*content=")[^"]*(")',
-        lambda m: m.group(1) + base_attr + "og.png" + m.group(2),
+        lambda m: m.group(1) + base_attr + "assets/og.png" + m.group(2),
         html,
     )
     # Pola lama [^"#]* berhenti di "#website"/"#org" dan dipertahankan.

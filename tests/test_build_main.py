@@ -876,7 +876,7 @@ class TestMainIntegration(_FrozenBuildStats, _TempCache):
 
 
 # ---------------------------------------------------------------------------
-# D. validasi pada seksi terpopulasi (basis site/sample.data.json)
+# D. validasi pada seksi terpopulasi (basis site/data/sample.data.json)
 # ---------------------------------------------------------------------------
 
 

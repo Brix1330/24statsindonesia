@@ -4,7 +4,7 @@
 
 Memvalidasi data.json dari build_stats.py sebelum SEO/deploy: kunci wajib,
 jendela waktu, summary, actions, hours_wib, tren, dan struktur wadah producer.
-Satu argumen opsional: path berkas (default site/data.json).
+Satu argumen opsional: path berkas (default site/data/data.json).
 Keluar 0 bila valid; selain itu daftar pelanggaran ke stderr, keluar 1.
 Kunci ekstra diizinkan. Hanya pustaka standar Python.
 """

@@ -3,7 +3,7 @@
 Uji statis aksesibilitas (Section 508 / WCAG 2.0 AA) untuk site/.
 
 Jalankan: python -B -m unittest discover -s tests -v
-Hanya membaca site/index.html, site/styles.css, site/app.js — tanpa
+Hanya membaca site/index.html, site/css/styles.css, site/js/app.js — tanpa
 jaringan, tanpa browser. Kontras dihitung dengan rumus luminansi relatif
 WCAG (sRGB). Rantai var(--x) pada token :root diselesaikan rekursif,
 dan color-mix(... 12%, transparent) dikompositkan di atas putih
