@@ -713,15 +713,17 @@ test("wiring: diskusi memakai esc(c.comment), esc(c.user), esc(c.id) di kedua ko
   assert.equal(countOf("esc(provID(c.province))"), 2);
 });
 
-test("wiring: forum memakai esc(t.title), esc(t.source), esc(t.last_poster)", () => {
+test("wiring: forum memakai esc(topic.title), esc(topic.source), esc(topic.last_poster)", () => {
   assert.ok(
-    lineWith("const topicTitle = esc(t.title)").includes("esc(t.title)"),
+    lineWith("const topicTitle = esc(topic.title)").includes(
+      "esc(topic.title)",
+    ),
   );
-  const forumLine = lineWith("esc(t.source)");
-  assert.ok(forumLine.includes("esc(t.source)"));
-  assert.ok(forumLine.includes("esc(t.last_poster"));
-  assert.equal(countOf("esc(t.title)"), 1);
-  assert.equal(countOf("esc(t.source)"), 1);
+  const forumLine = lineWith("esc(topic.source)");
+  assert.ok(forumLine.includes("esc(topic.source)"));
+  assert.ok(forumLine.includes("esc(topic.last_poster"));
+  assert.equal(countOf("esc(topic.title)"), 1);
+  assert.equal(countOf("esc(topic.source)"), 1);
 });
 
 test("wiring: organised memakai esc(r.team)", () => {

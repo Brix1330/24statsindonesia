@@ -1716,13 +1716,13 @@ if (typeof document !== "undefined") {
             renderWithLoadMore(
               "forum",
               topics,
-              (t, i) => {
-                const topicTitle = esc(t.title);
-                const lastAgo = timeAgo(t.last_posted_at);
+              (topic, i) => {
+                const topicTitle = esc(topic.title);
+                const lastAgo = timeAgo(topic.last_posted_at);
                 return infoRow(
-                  t.posts_count ?? "",
-                  `${extLink(t.url, topicTitle, { title: t.title })}${t.new ? tag(t("tag.new")) : ""}<br>${subText(`${esc(t.source)} · ${t("forum.lastBy")} ${esc(t.last_poster || "?")}${lastAgo ? ` · ${lastAgo}` : ""}`)}`,
-                  numSmall(`${fmt(t.views)} ${t("unit.viewsShort")}`),
+                  topic.posts_count ?? "",
+                  `${extLink(topic.url, topicTitle, { title: topic.title })}${t.new ? tag(t("tag.new")) : ""}<br>${subText(`${esc(topic.source)} · ${t("forum.lastBy")} ${esc(topic.last_poster || "?")}${lastAgo ? ` · ${lastAgo}` : ""}`)}`,
+                  numSmall(`${fmt(topic.views)} ${t("unit.viewsShort")}`),
                 );
               },
               5,
@@ -1910,6 +1910,9 @@ if (typeof document !== "undefined") {
 
       try {
         const o = d.osmose;
+        const osmosePrefix = o
+          ? `<div class="pair"><div>${bigStat(fmtOrDash(o.total_open))}<small>${t("osmose.totalOpenShort")}</small></div></div>`
+          : "";
         if (!o) {
           $("osmose").innerHTML = empty(t("osmose.cannotContact"));
         } else {
@@ -1937,21 +1940,28 @@ if (typeof document !== "undefined") {
             const maxVal = max1(
               osmoseData.map((r) => (useNew ? r.change_24h : r.count)),
             );
-            renderWithLoadMore("osmose", osmoseData, (r, i) => {
-              const titleText = esc(r.title);
-              return rankedRow({
-                rank: i + 1,
-                prevRank: r.prev_rank,
-                stabil: r.stabil,
-                label: `${titleText}${tag(r.level, `lvl-${r.level}`)}`,
-                title: r.title,
-                value: `${fmt(useNew ? r.change_24h : r.count)}${useNew ? ` <small>/ ${fmt(r.count)}</small>` : ""}`,
-                width: ((useNew ? r.change_24h : r.count) / maxVal) * 100,
-                peak: i === 0,
-              });
-            });
+            renderWithLoadMore(
+              "osmose",
+              osmoseData,
+              (r, i) => {
+                const titleText = esc(r.title);
+                return rankedRow({
+                  rank: i + 1,
+                  prevRank: r.prev_rank,
+                  stabil: r.stabil,
+                  label: `${titleText}${tag(r.level, `lvl-${r.level}`)}`,
+                  title: r.title,
+                  value: `${fmt(useNew ? r.change_24h : r.count)}${useNew ? ` <small>/ ${fmt(r.count)}</small>` : ""}`,
+                  width: ((useNew ? r.change_24h : r.count) / maxVal) * 100,
+                  peak: i === 0,
+                });
+              },
+              5,
+              osmosePrefix,
+            );
           } else {
-            $("osmose").innerHTML = empty(t("empty.noDataOsmose"));
+            $("osmose").innerHTML =
+              osmosePrefix || empty(t("empty.noDataOsmose"));
           }
         }
       } catch (e) {
