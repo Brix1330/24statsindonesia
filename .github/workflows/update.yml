@@ -1,16 +1,12 @@
 name: Update statistik 24 jam
 
 on:
-  schedule:
-    - cron: "23 * * * *" # Setiap jam pada menit ke-23 UTC
   workflow_dispatch:
     inputs:
       kirim_telegram:
         description: "Kirim ringkasan ke Telegram sekarang"
         type: boolean
         default: false
-  push:
-    branches: [main]
 
 permissions:
   contents: read

@@ -7,7 +7,7 @@
 [![uv](https://img.shields.io/badge/uv-0.14+-green)](https://docs.astral.sh/uv/)
 [![GitHub Pages](https://img.shields.io/badge/pages-live-brightgreen)](https://brix1330.github.io/24statsindonesia/)
 
-Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis setiap jam oleh GitHub Actions dan ditampilkan lewat GitHub Pages.
+Statistik OpenStreetMap Indonesia dalam 24 jam terakhir yang diperbarui otomatis setiap jam melalui pemicu eksternal, atau secara manual melalui workflow dispatch, lalu ditampilkan lewat GitHub Pages.
 
 <div align="center">
   <picture>
@@ -96,7 +96,7 @@ Buka `http://127.0.0.1:8000/` atau `http://127.0.0.1:8000/?sample=1` untuk data 
 
 ## Cara kerja
 
-1. GitHub Actions menjalankan `uv run build-stats` setiap jam (menit ke-23 UTC; Python 3.14, hanya pustaka standar).
+1. GitHub Actions menjalankan `uv run build-stats` otomatis setiap jam melalui pemicu eksternal, dan saat dipicu secara manual (workflow dispatch; Python 3.14, hanya pustaka standar).
 2. Skrip itu mengambil berbagai sumber lalu menulis hasilnya ke `site/data/data.json`:
    - changeset yang menyentuh kotak Indonesia dari OSM API;
    - replikasi diff per jam untuk tag dan jumlah created/modified/deleted;
@@ -143,7 +143,7 @@ Buka `http://127.0.0.1:8000/` atau `http://127.0.0.1:8000/?sample=1` untuk memak
 - [ ] Fork/clone repo ini ke akun GitHub Anda.
 - [ ] Buka **Settings → Pages**, pada **Source** pilih **GitHub Actions**.
 - [ ] Buka tab **Actions**, pilih workflow **Update statistik 24 jam**, klik **Run workflow**.
-- [ ] Jalan pertama butuh sekitar 15–30 menit karena harus memproses 25 file diff. Setelah itu tiap jam cukup beberapa menit.
+- [ ] Jalan pertama butuh sekitar 15–30 menit karena harus memproses 25 file diff. Jalan berikutnya (tiap jam maupun manual) cukup beberapa menit karena cache dipakai ulang.
 - [ ] Website ada di `https://<username>.github.io/<repo>/` (untuk repo ini: https://brix1330.github.io/24statsindonesia/).
 
 ## Konfigurasi
@@ -159,7 +159,9 @@ Buka `http://127.0.0.1:8000/` atau `http://127.0.0.1:8000/?sample=1` untuk memak
 - **Variable `GOOGLE_SITE_VERIFICATION`** — Opsional, token `<meta name="google-site-verification">` dari Google Search Console (Settings → Secrets and variables → Actions → Variables, bukan Secrets — token ini memang tampil publik di HTML). Kosong = tag tidak diterbitkan. Isi dengan token milik Anda sendiri per fork; jangan menaruh token situs lain. Lokal: set env ini sebelum menjalankan `uv run seo-render`.
 - **Konstanta di `src/osmstatsindonesia/build_stats.py`** — `NEW_MAPPER_DAYS` (bawaan 1; dapat diatur via env `NEW_MAPPER_DAYS`) dan `MAX_CHANGESET_SPAN_DEG` (bawaan 5).
 
-Ringkasan Telegram dikirim sekali sehari sekitar pukul 07.23 WIB (run terjadwal pukul 00.23 UTC); pesan diberi label ringkasan otomatis. Untuk mencoba langsung, buka tab Actions, pilih **Run workflow**, centang **Kirim ringkasan ke Telegram sekarang**. Token tidak pernah tertulis di kode.
+Job ringkasan Telegram berjalan setelah setiap build + deploy (tiap jam melalui pemicu eksternal, atau workflow dispatch manual), tetapi hanya jika `TELEGRAM_ENABLED` diatur ke `true` dan kedua secret `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_CHAT_ID` sudah diisi. Untuk mengirim ringkasan segera, buka tab Actions, pilih **Run workflow**, dan centang **Kirim ringkasan ke Telegram sekarang** (`kirim_telegram`). Token tidak pernah tertulis di kode.
+
+- **Secret `TELEGRAM_FAILURE_BOT_TOKEN` / `TELEGRAM_FAILURE_CHAT_ID`** — Secret Telegram opsional untuk job `notify-failure`, yang mengirim notifikasi kegagalan (dengan URL run) jika job build, deploy, atau Telegram gagal.
 
 </details>
 
@@ -190,7 +192,7 @@ Halaman juga responsif di ponsel:
 ```
 24statsindonesia/
 ├── .github/workflows/
-│   ├── update.yml              # jadwal per jam, build, stempel SEO, deploy Pages, Telegram
+│   ├── update.yml              # build, stempel SEO, deploy Pages, Telegram (pemicu eksternal tiap jam + dispatch manual)
 │   └── monthly-top3.yml        # rilis Top 3 Mapper bulanan (tanggal 1, 12.23 WIB)
 ├── assets/
 │   ├── readme/                 # tangkapan layar README (hero, mock top3)
@@ -267,7 +269,7 @@ Halaman juga responsif di ponsel:
 
 ### Jadwal
 
-- Jadwal GitHub Actions bisa terlambat beberapa menit saat server GitHub sibuk. Workflow terjadwal juga berhenti otomatis kalau repo tidak ada aktivitas selama 60 hari.
+`update.yml` tidak ada pemicu terjadwal (cron): berjalan otomatis setiap jam melalui pemicu eksternal, atau saat dipicu secara manual (workflow dispatch) saja. Jadwal GitHub Actions bisa terlambat beberapa menit saat server GitHub sibuk dan berhenti otomatis kalau repo tidak ada aktivitas selama 60 hari.
 
 </details>
 

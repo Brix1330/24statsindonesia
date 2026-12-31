@@ -7,7 +7,7 @@
 [![uv](https://img.shields.io/badge/uv-0.14+-green)](https://docs.astral.sh/uv/)
 [![GitHub Pages](https://img.shields.io/badge/pages-live-brightgreen)](https://brix1330.github.io/24statsindonesia/)
 
-OpenStreetMap Indonesia statistics for the last 24 hours, automatically updated every hour by GitHub Actions and displayed via GitHub Pages.
+OpenStreetMap Indonesia statistics for the last 24 hours, updated automatically every hour via an external trigger, or manually via workflow dispatch, then displayed via GitHub Pages.
 
 <div align="center">
   <picture>
@@ -96,7 +96,7 @@ Open `http://127.0.0.1:8000/` or `http://127.0.0.1:8000/?sample=1` for sample da
 
 ## How it works
 
-1. GitHub Actions runs `uv run build-stats` every hour (minute 23 UTC; Python 3.14, standard library only).
+1. GitHub Actions runs `uv run build-stats` automatically every hour via an external trigger, and when triggered manually (workflow dispatch; Python 3.14, standard library only).
 2. The script fetches various sources and writes the results to `site/data/data.json`:
    - changesets touching the Indonesia bounding box from the OSM API;
    - hourly diff replication for tags and created/modified/deleted counts;
@@ -143,7 +143,7 @@ Open `http://127.0.0.1:8000/` or `http://127.0.0.1:8000/?sample=1` to use sample
 - [ ] Fork/clone this repo into your GitHub account.
 - [ ] Open **Settings → Pages**, under **Source** select **GitHub Actions**.
 - [ ] Open the **Actions** tab, select the **Update statistik 24 jam** workflow, click **Run workflow**.
-- [ ] First run takes about 15-30 minutes because it must process 25 diff files. After that, each hour takes only a few minutes.
+- [ ] First run takes about 15-30 minutes because it must process 25 diff files. Subsequent hourly and manual runs take only a few minutes because the cache is reused.
 - [ ] The website is at `https://<username>.github.io/<repo>/` (for this repo: https://brix1330.github.io/24statsindonesia/).
 
 ## Configuration
@@ -159,7 +159,9 @@ Open `http://127.0.0.1:8000/` or `http://127.0.0.1:8000/?sample=1` to use sample
 - **Variable `GOOGLE_SITE_VERIFICATION`** — Optional, the `<meta name="google-site-verification">` token from Google Search Console (Settings → Secrets and variables → Actions → Variables, not Secrets — this token is meant to be public in the HTML). Empty = tag not published. Use your own token per fork; do not put another site's token. Locally: set this env before running `uv run seo-render`.
 - **Constants in `src/osmstatsindonesia/build_stats.py`** — `NEW_MAPPER_DAYS` (default 1; configurable via env `NEW_MAPPER_DAYS`) and `MAX_CHANGESET_SPAN_DEG` (default 5).
 
-The Telegram summary is sent once a day around 07:23 WIB (scheduled run at 00:23 UTC); the message is auto-labeled as a summary. To try immediately, open the Actions tab, select **Run workflow**, check **Send Telegram summary now**. The token is never written into the code.
+The Telegram summary job runs after each build + deploy (hourly via an external trigger, or manual workflow dispatch), but only when `TELEGRAM_ENABLED` is set to `true` and both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` secrets are set. To send a summary immediately, open the Actions tab, select **Run workflow**, and check **Send Telegram summary now** (`kirim_telegram`). The token is never written into the code.
+
+- **Secret `TELEGRAM_FAILURE_BOT_TOKEN` / `TELEGRAM_FAILURE_CHAT_ID`** — Optional Telegram secrets for the `notify-failure` job, which sends a failure notification (with run URL) if the build, deploy, or Telegram job fails.
 
 </details>
 
@@ -190,7 +192,7 @@ The page is also responsive on phones:
 ```
 24statsindonesia/
 ├── .github/workflows/
-│   ├── update.yml              # hourly build, SEO stamp, Pages deploy, Telegram
+│   ├── update.yml              # build, SEO stamp, Pages deploy, Telegram (hourly external trigger + manual dispatch)
 │   └── monthly-top3.yml        # monthly Top 3 Mapper release (1st, 12:23 WIB)
 ├── assets/
 │   ├── readme/                 # README screenshots (hero, top3 mock)
@@ -267,7 +269,7 @@ The page is also responsive on phones:
 
 ### Schedule
 
-- GitHub Actions schedules can be delayed by several minutes when GitHub servers are busy. Scheduled workflows also stop automatically if the repo has no activity for 60 days.
+`update.yml` has no scheduled (cron) trigger: it runs automatically every hour via an external trigger, or when triggered manually (workflow dispatch) only. Scheduled GitHub Actions workflows can be delayed by several minutes when GitHub servers are busy and stop automatically if the repo has no activity for 60 days.
 
 </details>
 
