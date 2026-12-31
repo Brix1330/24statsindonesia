@@ -104,6 +104,7 @@ Open `http://127.0.0.1:8000/` or `http://127.0.0.1:8000/?sample=1` for sample da
    - Tasking Manager and the organised editing list.
 3. `uv run seo-render` stamps `{{SITE_URL}}` into `site/index.html`, `site/robots.txt`, and `site/sitemap.xml` (including refreshing the sitemap `<lastmod>` from `generated_at`). It fills the Google Search Console token into `<meta name="google-site-verification">` if the `GOOGLE_SITE_VERIFICATION` variable is set (if empty, the meta line is removed). Placeholders remain in the repo; stamped results only live in the Pages artifact.
 4. The `site/` folder is uploaded as a GitHub Pages artifact. In the browser, `site/index.html` is the page skeleton; `site/js/app.js` (with `site/css/styles.css`) fetches `data.json` and draws the map, charts, and tables. If `data.json` is unavailable, the page falls back to `site/data/sample.data.json`. `?sample=1` always forces sample data (with the "sample data" banner).
+   The page also adapts its theme-color `<meta>` and web app manifest to the OS light/dark preference (`site.webmanifest` vs `site.dark.webmanifest`) via `site/js/theme.js`.
 
 The `cache/` folder (stored with actions/cache in CI) holds hourly diff summaries, province boundaries (`provinces.geojson`) and regency/city boundaries (`regencies.geojson`, ~11 MB, downloaded once), the Osmose snapshot, and trend history: so each hour only one new diff file is processed. The build stops if more than 20% of user data chunks fail to fetch, so partial data is never published silently.
 
@@ -153,6 +154,7 @@ Open `http://127.0.0.1:8000/` or `http://127.0.0.1:8000/?sample=1` to use sample
 - **`config/organised_editing.json`** — `{"Team Name": ["user1", "user2"]}`: team name and OSM usernames of members. Keys prefixed with `_` are ignored. The official list is on the OSM wiki _Organised Editing/Activities_.
 - **Secret `TELEGRAM_BOT_TOKEN`** — Bot token from @BotFather (optional; empty = Telegram summary skipped).
 - **Secret `TELEGRAM_CHAT_ID`** — `@channelname` (public channel) or numeric group ID, e.g. `-1001234567890`.
+- **Variable `TELEGRAM_ENABLED`** — GitHub Actions variable; set to `true` to enable the Telegram summary job (otherwise the `telegram` job is skipped).
 - **Variable `SITE_URL`** — Optional, for a custom domain. Empty = auto `https://<owner>.github.io/<repo>/`.
 - **Variable `GOOGLE_SITE_VERIFICATION`** — Optional, the `<meta name="google-site-verification">` token from Google Search Console (Settings → Secrets and variables → Actions → Variables, not Secrets — this token is meant to be public in the HTML). Empty = tag not published. Use your own token per fork; do not put another site's token. Locally: set this env before running `uv run seo-render`.
 - **Constants in `src/osmstatsindonesia/build_stats.py`** — `NEW_MAPPER_DAYS` (default 1; configurable via env `NEW_MAPPER_DAYS`) and `MAX_CHANGESET_SPAN_DEG` (default 5).
@@ -206,6 +208,8 @@ The page is also responsive on phones:
 ├── site/
 │   ├── index.html              # page skeleton
 │   ├── 404.html                # not-found page
+│   ├── site.webmanifest        # PWA manifest (light)
+│   ├── site.dark.webmanifest   # PWA manifest (dark)
 │   ├── js/
 │   │   ├── app.js              # fetch data.json (fallback sample) & render UI/map
 │   │   ├── i18n.js             # i18n core: detection, switching, translations
@@ -220,7 +224,7 @@ The page is also responsive on phones:
 │   │   └── sample.data.json    # sample data for local preview
 │   └── assets/                 # icons, favicons, og image
 ├── tests/
-│   ├── js/                     # node --test suites (app, i18n)
+│   ├── js/                     # node --test suites (app, i18n, theme)
 │   └── test_*.py               # pytest suites (build, seo, a11y, ...)
 ├── scripts/
 │   ├── check.ps1               # full QA gate (ruff, ty, biome, pytest, node --test)

@@ -104,6 +104,7 @@ Buka `http://127.0.0.1:8000/` atau `http://127.0.0.1:8000/?sample=1` untuk data 
    - Tasking Manager dan daftar edit terorganisir.
 3. `uv run seo-render` menstempel `{{SITE_URL}}` di `site/index.html`, `site/robots.txt`, dan `site/sitemap.xml` (termasuk menyegarkan `<lastmod>` sitemap dari `generated_at`). Mengisi token Google Search Console ke `<meta name="google-site-verification">` bila variable `GOOGLE_SITE_VERIFICATION` diisi (bila kosong, baris meta dihapus). Placeholder tetap disimpan di repo; hasil stempel hanya hidup di artefak Pages.
 4. Folder `site/` diunggah sebagai artefak GitHub Pages. Sisi browser, `site/index.html` adalah kerangka halaman; `site/js/app.js` (dengan `site/css/styles.css`) mengambil `data.json` dan menggambar peta, grafik, dan tabel. Jika `data.json` tidak tersedia, halaman memakai `site/data/sample.data.json` sebagai cadangan. `?sample=1` selalu memaksa data contoh (dengan banner "data contoh").
+   Halaman juga menyesuaikan `<meta>` theme-color dan manifest aplikasi web ke preferensi terang/gelap OS (`site.webmanifest` vs `site.dark.webmanifest`) lewat `site/js/theme.js`.
 
 Folder `cache/` (disimpan dengan actions/cache di CI) berisi ringkasan diff per jam, batas provinsi (`provinces.geojson`) dan kabupaten/kota (`regencies.geojson`, ±11 MB, diunduh sekali), snapshot Osmose, dan riwayat tren: supaya tiap jam hanya memproses satu file diff baru. Build berhenti jika lebih dari 20% chunk data pengguna gagal diambil, agar data parsial tidak terbit diam-diam.
 
@@ -153,6 +154,7 @@ Buka `http://127.0.0.1:8000/` atau `http://127.0.0.1:8000/?sample=1` untuk memak
 - **`config/organised_editing.json`** — `{"Nama Tim": ["user1", "user2"]}`: nama tim dan username OSM anggotanya. Kunci yang diawali `_` diabaikan. Daftar resmi ada di wiki OSM _Organised Editing/Activities_.
 - **Secret `TELEGRAM_BOT_TOKEN`** — Token bot dari @BotFather (opsional; kosong = ringkasan Telegram dilewati).
 - **Secret `TELEGRAM_CHAT_ID`** — `@namachannel` (channel publik) atau ID angka grup, misalnya `-1001234567890`.
+- **Variable `TELEGRAM_ENABLED`** — Variable GitHub Actions; atur `true` untuk mengaktifkan job ringkasan Telegram (job dilewati bila tidak diatur).
 - **Variable `SITE_URL`** — Opsional, untuk domain khusus. Kosong = otomatis `https://<owner>.github.io/<repo>/`.
 - **Variable `GOOGLE_SITE_VERIFICATION`** — Opsional, token `<meta name="google-site-verification">` dari Google Search Console (Settings → Secrets and variables → Actions → Variables, bukan Secrets — token ini memang tampil publik di HTML). Kosong = tag tidak diterbitkan. Isi dengan token milik Anda sendiri per fork; jangan menaruh token situs lain. Lokal: set env ini sebelum menjalankan `uv run seo-render`.
 - **Konstanta di `src/osmstatsindonesia/build_stats.py`** — `NEW_MAPPER_DAYS` (bawaan 1; dapat diatur via env `NEW_MAPPER_DAYS`) dan `MAX_CHANGESET_SPAN_DEG` (bawaan 5).
@@ -206,6 +208,8 @@ Halaman juga responsif di ponsel:
 ├── site/
 │   ├── index.html              # kerangka halaman
 │   ├── 404.html                # halaman tidak ditemukan
+│   ├── site.webmanifest        # PWA manifest (terang)
+│   ├── site.dark.webmanifest   # PWA manifest (gelap)
 │   ├── js/
 │   │   ├── app.js              # fetch data.json (fallback sample) & render UI/peta
 │   │   ├── i18n.js             # inti i18n: deteksi, pengalihan, terjemahan
@@ -220,7 +224,7 @@ Halaman juga responsif di ponsel:
 │   │   └── sample.data.json    # data contoh untuk pratinjau lokal
 │   └── assets/                 # ikon, favicon, gambar og
 ├── tests/
-│   ├── js/                     # suite node --test (app, i18n)
+│   ├── js/                     # suite node --test (app, i18n, theme)
 │   └── test_*.py               # suite pytest (build, seo, a11y, ...)
 ├── scripts/
 │   ├── check.ps1               # gerbang QA penuh (ruff, ty, biome, pytest, node --test)

@@ -146,6 +146,7 @@ jobs:
   # Mengirim ringkasan harian jika kedua secret tersedia.
   telegram:
     needs: deploy
+    if: ${{ vars.TELEGRAM_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
