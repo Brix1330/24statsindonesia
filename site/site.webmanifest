@@ -7,7 +7,7 @@
   "scope": ".",
   "display": "minimal-ui",
   "background_color": "#ffffff",
-  "theme_color": "#418639",
+  "theme_color": "#f2f2f7",
   "icons": [
     {
       "src": "assets/favicon-192.webp",
