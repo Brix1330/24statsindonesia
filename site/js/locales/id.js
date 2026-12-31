@@ -206,6 +206,7 @@
       currentCount:
         "Jumlah issue terbuka saat ini (perbandingan 24 jam tersedia setelah situs berjalan sehari).",
       totalOpen: "Total issue terbuka: {{n}}.",
+      totalOpenShort: "total terbuka",
     },
     hours: {
       peakNote: "Paling sibuk sekitar pukul {{hour}}",

@@ -58,7 +58,7 @@
       newMappers: "New mappers",
       changesetDiscussion: "Changeset discussion",
       forumTopics: "OSM forum topics",
-      organisedEditing: "Organised editing",
+      organisedEditing: "Organized editing",
       changesetsNeedingReview: "Changesets needing review",
       mapNotes: "Map notes",
       osmoseIssues: "Osmose issues",
@@ -112,7 +112,7 @@
     },
     action: {
       create: "Created",
-      change: "Changed",
+      change: "Modified",
       delete: "Deleted",
     },
     loadMore: {
@@ -202,6 +202,7 @@
       currentCount:
         "Current number of open issues (24-hour comparison available after the site has been running for a day).",
       totalOpen: "Total open issues: {{n}}.",
+      totalOpenShort: "total open",
     },
     hours: {
       peakNote: "Busiest around {{hour}}",
