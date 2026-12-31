@@ -590,7 +590,7 @@ section p.sub {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
 p.sub.hours-note {
@@ -604,12 +604,18 @@ code {
   white-space: nowrap;
 }
 
+.num {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .num small {
   font-size: var(--text-caption);
   font-weight: var(--weight-normal);
 }
 
 code {
+  font-family: "SF Mono", Menlo, monospace;
   color: var(--color-primary-deep);
   background: var(--color-surface-sunken);
   padding: var(--space-1) var(--space-2);
@@ -620,21 +626,30 @@ code {
   position: relative;
   display: grid;
   grid-template-columns: var(--size-rank-col) 1fr auto;
-  gap: var(--space-3);
   align-items: center;
   padding: var(--space-2) 0;
   border-bottom: 0;
+}
+
+.row:has(.track) {
+  padding: var(--space-5) 0;
 }
 
 .row + .row::before {
   content: "";
   position: absolute;
   top: 0;
-  left: calc(var(--size-rank-col) + var(--space-3));
+  left: 0;
   right: 0;
   height: 1px;
   background: var(--color-separator);
   pointer-events: none;
+}
+
+/* Track rows already carry a full-width sunken track bar as their divider,
+   so the hairline separator is redundant between two track rows. */
+.row:has(.track) + .row:has(.track)::before {
+  display: none;
 }
 
 .rank {
@@ -654,6 +669,10 @@ code {
 
 .row:has(small.sub) .rank {
   padding-top: 3px;
+}
+
+.row:has(small.sub) .rank:has(.list-dot) {
+  padding-top: 10.5px;
 }
 
 .rank-delta {
@@ -770,10 +789,13 @@ code {
 }
 
 .track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--space-2);
   height: 4px;
   background: var(--color-surface-sunken);
   border-radius: var(--radius-xs);
-  margin-top: var(--space-1);
   overflow: hidden;
 }
 
@@ -1088,7 +1110,7 @@ button,
 
 .obj-legend {
   justify-content: center;
-  margin-top: var(--space-5);
+  margin-top: var(--space-4);
 }
 
 .obj-row {
@@ -1506,10 +1528,6 @@ footer {
 }
 
 @media (max-width: 767.98px) {
-  #stats {
-    padding-bottom: 88px;
-  }
-
   body::after {
     z-index: 40;
   }
