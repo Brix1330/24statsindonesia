@@ -2,8 +2,8 @@ name: Update statistik 24 jam
 
 on:
   schedule:
-    - cron: "23 * * * *" # setiap jam, menit ke-23 (UTC)
-  workflow_dispatch: # bisa dijalankan manual dari tab Actions
+    - cron: "23 * * * *" # Setiap jam pada menit ke-23 UTC
+  workflow_dispatch:
     inputs:
       kirim_telegram:
         description: "Kirim ringkasan ke Telegram sekarang"
@@ -26,12 +26,18 @@ jobs:
     permissions:
       contents: read
       pages: write
+
     steps:
       - uses: actions/checkout@v7
 
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.14"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
 
       - uses: biomejs/setup-biome@v2
         with:
@@ -54,12 +60,21 @@ jobs:
           uv run pytest
           node --test "tests/js/*.test.js"
 
-      - name: Restore cache
+      # Gunakan konfigurasi lama agar cache historis tetap terbaca.
+      - name: Restore historical cache
         uses: actions/cache/restore@v6
         with:
           path: cache
           key: osmstats-${{ github.run_id }}
           restore-keys: osmstats-
+
+      # Cache terpisah untuk menghitung perubahan peringkat.
+      - name: Restore data.json baseline
+        uses: actions/cache/restore@v6
+        with:
+          path: site/data/data.json
+          key: data-baseline-osmstats-${{ github.run_id }}
+          restore-keys: data-baseline-osmstats-
 
       - name: Build data.json
         env:
@@ -69,31 +84,33 @@ jobs:
       - name: Validasi data.json
         run: uv run check-output site/data/data.json
 
-      # SITE_URL kosong = otomatis https://<owner>.github.io/<repo>/
-      # GOOGLE_SITE_VERIFICATION kosong = tag verifikasi tidak diterbitkan
+      - name: Save historical cache
+        if: success()
+        uses: actions/cache/save@v6
+        with:
+          path: cache
+          key: osmstats-${{ github.run_id }}
+
+      - name: Save data.json baseline
+        if: success()
+        uses: actions/cache/save@v6
+        with:
+          path: site/data/data.json
+          key: data-baseline-osmstats-${{ github.run_id }}
+
+      # SITE_URL kosong menggunakan URL bawaan GitHub Pages.
+      # GOOGLE_SITE_VERIFICATION kosong tidak menerbitkan tag verifikasi.
       - name: Stamp SEO URLs
         env:
           SITE_URL: ${{ vars.SITE_URL }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
         run: uv run seo-render
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: "20"
-
       - name: Install node-minify compressors
-        run: npm install --no-save @node-minify/core@latest @node-minify/oxc@latest @node-minify/lightningcss@latest @node-minify/minify-html@latest
+        run: npm install --no-save @node-minify/core@11 @node-minify/oxc@11 @node-minify/lightningcss@11 @node-minify/minify-html@11
 
       - name: Minify site assets (oxc, lightningcss, minify-html)
         run: node scripts/minify-site.mjs
-
-      - name: Save cache
-        if: success()
-        uses: actions/cache/save@v6
-        with:
-          path: cache
-          key: osmstats-${{ github.run_id }}
 
       - name: Remove sample data from production artifact
         run: rm -f site/data/sample.data.json
@@ -104,7 +121,6 @@ jobs:
         with:
           path: site
 
-      # data.json disimpan juga untuk job Telegram
       - uses: actions/upload-artifact@v7
         with:
           name: data
@@ -118,86 +134,108 @@ jobs:
       contents: read
       pages: write
       id-token: write
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
 
-  # Ringkasan harian ke Telegram. Dilewati kalau secret belum diisi.
+  # Mengirim ringkasan harian jika kedua secret tersedia.
   telegram:
     needs: deploy
     runs-on: ubuntu-latest
     permissions:
       contents: read
+
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
       SITE_URL: ${{ vars.SITE_URL }}
-      TELEGRAM_HOUR_UTC: "0" # 0 UTC = sekitar 07.23 WIB
+      TELEGRAM_HOUR_UTC: "0" # Pukul 07.23 WIB
       FORCE_TELEGRAM: ${{ inputs.kirim_telegram && '1' || '0' }}
+
     steps:
       - uses: actions/checkout@v7
-        if: env.TELEGRAM_BOT_TOKEN != ''
+        if: env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
+
       - uses: astral-sh/setup-uv@v10.4.2
-        if: env.TELEGRAM_BOT_TOKEN != ''
+        if: env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
         with:
           python-version: "3.14"
+
       - name: Install deps + editable package
-        if: env.TELEGRAM_BOT_TOKEN != ''
+        if: env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
         run: uv sync --locked
+
       - uses: actions/download-artifact@v8
-        if: env.TELEGRAM_BOT_TOKEN != ''
+        if: env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
         with:
           name: data
           path: site
+
       - name: Kirim ringkasan
-        if: env.TELEGRAM_BOT_TOKEN != ''
+        if: env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
         run: uv run telegram-summary
 
-  # Notifikasi kegagalan build/deploy ke channel Telegram terpisah (bukan publik).
+  # Mengirim notifikasi jika build, deploy, atau Telegram gagal.
   notify-failure:
-    needs: [build, deploy]
+    needs: [build, deploy, telegram]
     if: failure()
     runs-on: ubuntu-latest
     permissions:
       contents: read
+
     env:
       TELEGRAM_FAILURE_BOT_TOKEN: ${{ secrets.TELEGRAM_FAILURE_BOT_TOKEN }}
       TELEGRAM_FAILURE_CHAT_ID: ${{ secrets.TELEGRAM_FAILURE_CHAT_ID }}
       GITHUB_REPOSITORY: ${{ github.repository }}
       GITHUB_RUN_ID: ${{ github.run_id }}
       GITHUB_SERVER_URL: ${{ github.server_url }}
+
     steps:
       - uses: actions/checkout@v7
         if: env.TELEGRAM_FAILURE_BOT_TOKEN != '' && env.TELEGRAM_FAILURE_CHAT_ID != ''
+
       - uses: astral-sh/setup-uv@v10.4.2
         if: env.TELEGRAM_FAILURE_BOT_TOKEN != '' && env.TELEGRAM_FAILURE_CHAT_ID != ''
         with:
           python-version: "3.14"
+
       - name: Install deps
         if: env.TELEGRAM_FAILURE_BOT_TOKEN != '' && env.TELEGRAM_FAILURE_CHAT_ID != ''
         run: uv sync --locked
+
       - name: Kirim notifikasi kegagalan
         if: env.TELEGRAM_FAILURE_BOT_TOKEN != '' && env.TELEGRAM_FAILURE_CHAT_ID != ''
         run: |
           uv run python -B - <<'PY'
-          import json, os, sys, urllib.error, urllib.parse, urllib.request
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.parse
+          import urllib.request
           from datetime import UTC, datetime
-          token = os.environ.get("TELEGRAM_FAILURE_BOT_TOKEN", "").strip()
-          chat = os.environ.get("TELEGRAM_FAILURE_CHAT_ID", "").strip()
-          repo = os.environ.get("GITHUB_REPOSITORY", "")
-          run_id = os.environ.get("GITHUB_RUN_ID", "")
+
+          token = os.environ["TELEGRAM_FAILURE_BOT_TOKEN"].strip()
+          chat = os.environ["TELEGRAM_FAILURE_CHAT_ID"].strip()
+          repo = os.environ["GITHUB_REPOSITORY"]
+          run_id = os.environ["GITHUB_RUN_ID"]
           server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+
           now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
           run_url = f"{server}/{repo}/actions/runs/{run_id}"
+
           text = (
-            f"🚨 <b>Gagal build 24 jam OSM Indonesia</b>\n"
-            f"Repo: {repo}\n"
-            f"Waktu: {now}\n"
-            f"Run: <a href=\"{run_url}\">#{run_id}</a>"
+              "🚨 <b>Gagal workflow 24 jam OSM Indonesia</b>\n"
+              f"Repo: {repo}\n"
+              f"Waktu: {now}\n"
+              f'Run: <a href="{run_url}">#{run_id}</a>'
           )
+
           body = urllib.parse.urlencode(
               {
                   "chat_id": chat,
@@ -206,13 +244,28 @@ jobs:
                   "disable_web_page_preview": "true",
               }
           ).encode()
+
           req = urllib.request.Request(
-              f"https://api.telegram.org/bot{token}/sendMessage", data=body
+              f"https://api.telegram.org/bot{token}/sendMessage",
+              data=body,
           )
+
           try:
-              with urllib.request.urlopen(req, timeout=30) as r:
-                  print("Terkirim:", json.loads(r.read()).get("ok"))
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  result = json.loads(response.read())
+
+              if not result.get("ok"):
+                  print("Telegram API gagal:", result, file=sys.stderr)
+                  sys.exit(1)
+
+              print("Notifikasi kegagalan terkirim.")
+
           except urllib.error.HTTPError as err:
-              print("Gagal kirim:", err.code, err.read().decode()[:300], file=sys.stderr)
+              print(
+                  "Gagal kirim:",
+                  err.code,
+                  err.read().decode()[:300],
+                  file=sys.stderr,
+              )
               sys.exit(1)
           PY
